@@ -1,0 +1,47 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+secrets/
+credentials*.json
+
+# Source material and operational data
+准备材料/
+会议纪要/
+项目材料/
+*台账*
+*登记表*
+*身份证*
+*证件*
+*会员名单*
+*访谈*
+*会议纪要*
+*得到大脑*
+妙搭网址.txt
+给Codex的*指令.md
+raw/
+private/
+uploads/
+exports/
+seed/
+*.xls*
+*.csv
+*.zip
+*.7z
+*.db
+*.sqlite*
+*.log
+
+# Local tooling and build output
+.DS_Store
+Thumbs.db
+node_modules/
+dist/
+build/
+__pycache__/
+.venv/
