@@ -1,3 +1,5 @@
+import {portraitRows,portraitContent} from './member-portrait.js'
+
 // A member can have several membership periods in one club. Count people once,
 // group their clubs by ID, and retain all periods for the membership totals.
 export function rosterRows({ctx:{data},clubs,official}) {
@@ -32,9 +34,21 @@ export function clubRoster(people,id) {
   }
 }
 
+// Imported profile IDs and membership IDs are different namespaces.
+export function rosterCertificates(records,{official,club,personId}={}) {
+  const selected=(records||[]).filter(r=>!club||r.clubIds.includes(club))
+  // Account bindings are part of the local demo, never the original ledger.
+  if(official)return personId?[]:selected.filter(r=>r.source==='台账导入').map(r=>({
+    ...r,personId:null,personName:'匿名档案 '+r.profileId
+  }))
+  return personId?selected.filter(r=>r.personId===personId):selected
+}
+
 export function renderRoster(root,vm,state,{icon,segments,count,back,switchSource}) {
   const {clubs,official,stats,ctx:{data,esc}}=vm
   const people=rosterRows(vm)
+  const names=new Map(clubs.map(c=>[c.id,c.name]))
+  const certificateCounts=new Map()
   const size=20
   const $=s=>root.querySelector(s)
   const options=clubs.map(c=>`<option value="${esc(c.id)}">${esc(c.id)}　${esc(c.name)}${official?'':`　${count(c.members)} 人`}</option>`)
@@ -72,18 +86,43 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
             </button>`).join('')}
             <p class="yr-empty" hidden>没有找到这家俱乐部</p>
           </div>
-          <footer>已录入 ${clubs.length} 家${clubs.length<33?`，另有 ${33-clubs.length} 家待确认`:''}。缺少训练记录时显示“未填”。</footer>
+          <footer>已录入 ${clubs.length} 家${clubs.length<33?`，另有 ${33-clubs.length} 家待确认`:''}。缺少训练数据时显示“未填”。</footer>
         </div>
       </section>
       <section class="yr-panel yr-members" aria-label="会员名单">
         <div class="yr-tools"><h2>会员名单</h2><span class="yr-badge" id="yr-total" role="status"></span>
+          ${official?'':`<button class="yr-library" data-portrait-open>${icon('dashboard',16)}会员画像${icon('right',14)}</button>`}
+          <button class="yr-library" data-cert-library>${icon('note',16)}证书库 <span></span>${icon('right',14)}</button>
           ${official?'':segments([['all','全部'],['multi','跨会会员'],['import','Excel 导入']],'scope',state.scope)+search('memberSearch','搜索姓名、编号或俱乐部',state.query)}
         </div>
         <div class="yr-scroll yr-table">
-          <table><thead><tr><th>会员姓名</th><th>人员编号</th><th>所属俱乐部</th><th>加入家数</th><th>来源</th></tr></thead><tbody></tbody></table>
+          <table><thead><tr><th>会员姓名</th><th>人员编号</th><th>所属俱乐部</th><th>加入家数</th><th>来源</th><th>持证情况</th></tr></thead><tbody></tbody></table>
           <div class="yr-empty" hidden></div>
         </div>
         <footer class="yr-pager"></footer>
+      </section>
+      ${official?'':`<section class="yr-panel yr-portrait" aria-label="会员画像" hidden>
+        <div class="yr-tools">
+          <button class="yd-return" data-portrait-back>${icon('back',16)}会员名单</button>
+          <h2>会员画像</h2>
+          <div class="yr-select"><select name="portraitPerson" aria-label="选择会员"></select>${icon('down',18)}</div>
+        </div>
+        <div class="yr-scroll yr-portrait-content"></div>
+      </section>`}
+      <section class="yr-panel yr-certificates" aria-label="证书库" hidden>
+        <div class="yr-tools">
+          <button class="yd-return" data-cert-back>${icon('back',16)}会员名单</button>
+          <h2>证书库</h2><span class="yr-badge" id="yr-cert-total" role="status"></span>
+          ${official?'':'<button class="yd-primary" data-cert-add aria-haspopup="dialog">＋ 登记证书</button>'}
+        </div>
+        <div class="yr-cert-filters">
+          <button data-cert-all hidden></button>
+          <label class="yr-search">${icon('search',17)}
+            <input type="search" data-cert-search aria-label="搜索证书、人员、俱乐部或发证单位" placeholder="搜索证书、人员、俱乐部或发证单位" value="${esc(state.certQuery||'')}" autocomplete="off">
+          </label>
+        </div>
+        <div class="yr-scroll yr-cert-list"></div>
+        <footer>${official?'仅台账 · 只读。':''}未关联会员的档案不计入个人持证数。</footer>
       </section>
     </div>
   </main>`
@@ -126,6 +165,10 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     const group=clubRoster(people,state.club)
     const {terms,multi}=group
     rows=group.rows
+    const records=rosterCertificates(data.certificates,{official,club:state.club})
+    certificateCounts.clear()
+    for(const {personId} of records)if(personId)certificateCounts.set(personId,(certificateCounts.get(personId)||0)+1)
+    $('[data-cert-library] span').textContent=count(records.length)
     const recorded=!c||c.sessions>0
     $('.yr-metrics').innerHTML=
       metric('users',c?'本会会员':'去重会员',official?null:rows.length,'人',official?'会籍未填':`${count(terms)} 条会籍`)+
@@ -133,15 +176,19 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
       metric('calendar','训练次数',recorded?totals.sessions:null,'次',recorded?`${count(totals.hours)} 课时`:'暂无记录')+
       metric('training','参训人次',recorded?totals.attendances:null,'人次',c?esc(c.name):`${clubs.filter(x=>x.sessions).length} 家已登记`)
     listMembers()
+    showDirectory()
     revealClub()
   }
   function memberRow(p){
+    const n=certificateCounts.get(p.id)
     const all=[...p.clubs.values()].sort((a,b)=>Number(b.id===state.club)-Number(a.id===state.club))
     const tags=all.map(c=>`<button data-affiliation="${esc(c.id)}" aria-pressed="${state.club===c.id}" title="查看${esc(c.name)}的会员">${esc(c.name)}</button>`).join('')
     return `<tr data-member="${esc(p.id)}">
-      <td><div class="yr-name"><i aria-hidden="true">${esc(Array.from(p.name)[0])}</i><strong>${esc(p.name)}</strong></div></td>
+      <td><button class="yr-name" data-portrait-person="${esc(p.id)}" aria-label="查看${esc(p.name)}的会员画像"><i aria-hidden="true">${esc(Array.from(p.name)[0])}</i><strong>${esc(p.name)}</strong>${icon('right',14)}</button></td>
       <td>${esc(p.id)}</td><td><div class="yr-tags">${tags}</div></td>
       <td>${all.length} 家</td><td>${p.imports?`<span class="yr-import">${p.imports===p.terms?'Excel 导入':'演示＋导入'}</span>`:'演示'}</td>
+      <td><button class="yr-cert-count${n?' yr-certified':''}" data-cert-person="${esc(p.id)}"
+        aria-label="查看${esc(p.name)}的持证情况，${n?count(n)+' 张':'未登记'}">${n?count(n)+' 张':'未登记'}${icon('right',14)}</button></td>
     </tr>`
   }
   function listMembers() {
@@ -165,6 +212,83 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
       ${state.page} / ${pages}
       <button data-step="1" ${state.page>=pages?'disabled':''} aria-label="下一页">${icon('right',16)}</button>`
   }
+  let portraitOrigin,portraits=[]
+  function selectPortrait(id){
+    const person=portraits.find(p=>p.id===id)
+    state.portraitPerson=person?.id||''
+    $('[name=portraitPerson]').value=state.portraitPerson
+    const panel=$('.yr-portrait-content')
+    panel.innerHTML=portraitContent(portraits,person,{esc,icon,count,names,club:state.club})
+    panel.scrollTop=0
+  }
+  function showPortrait(){
+    portraits=portraitRows(rows,data.memberProfiles,state.club)
+    const select=$('[name=portraitPerson]')
+    select.innerHTML=`<option value="">全部会员（${count(rows.length)} 人）</option>`+
+      rows.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.id)}</option>`).join('')
+    selectPortrait(state.portraitPerson)
+  }
+  function showDirectory(){
+    const portrait=!official&&!!state.portraitView
+    $('.yr-members').hidden=!!state.certView||portrait
+    if(!official)$('.yr-portrait').hidden=!portrait
+    $('.yr-certificates').hidden=!state.certView
+    if(portrait)return showPortrait()
+    if(!state.certView)return
+    const person=rows.find(p=>p.id===state.certPerson)
+    if(!person)state.certPerson=''
+    const chip=$('[data-cert-all]')
+    chip.hidden=!person
+    chip.innerHTML=person?`${esc(person.name)} · ${esc(person.id)} ${icon('close',14)}`:''
+    chip.title='清除持证人筛选'
+    listCertificates()
+  }
+  function listCertificates(){
+    const q=state.certQuery?.trim().toLowerCase()
+    const records=rosterCertificates(data.certificates,{official,club:state.club,personId:state.certPerson})
+    const matches=records.filter(r=>!q||[r.name,r.personName,r.personId,r.profileId,r.issuer,r.issued,r.source,r.row,
+      ...r.clubIds,...r.clubIds.map(id=>names.get(id))].join(' ').toLowerCase().includes(q))
+    $('#yr-cert-total').textContent=count(matches.length)+' 张'
+    const list=$('.yr-cert-list')
+    list.innerHTML=matches.map(r=>{
+      const id=esc(r.id)
+      const holderId=r.personId||r.profileId
+      const holder=esc(r.personName?.includes(holderId)?r.personName:[r.personName,holderId].filter(Boolean).join(' · '))
+      const clubs=r.clubIds.map(id=>esc(names.get(id)||id)).join('、')||'未关联俱乐部'
+      const source=esc(r.source)+(r.row?` · 持证情况 第 ${esc(r.row)} 行`:'')
+      return `<article data-cert-record="${id}">
+        <div><h3>${esc(r.name)}</h3><p>${holder}　${clubs}</p>
+          <p>发证单位　${esc(r.issuer||'未填')}　·　发证日期　${esc(r.issued||'未填')}</p></div>
+        <div class="yr-cert-actions"><small>${source}</small>
+          ${r.hasImage?`<button data-cert-photo="${id}" aria-haspopup="dialog">查看照片</button>`:''}
+          ${canEdit(r)?`<button data-cert-edit="${id}" aria-haspopup="dialog">编辑</button><button data-cert-delete="${id}">删除</button>`:''}
+        </div>
+      </article>`
+    }).join('')||`<p class="yr-empty">${q?'没有符合条件的证书<button data-cert-clear>清除搜索</button>':'暂无证书登记'}</p>`
+    list.scrollTop=0
+  }
+  function canEdit(r){
+    return !official&&r.source==='管理员登记'&&r.id.startsWith('member-')
+  }
+  async function certificateAction(button){
+    const {certPhoto,certEdit,certDelete,certAdd}=button.dataset
+    button.disabled=true
+    try{
+      const {editCertificate,viewCertificate,deleteCertificate}=await import('./certificates.js')
+      if(certAdd!=null&&!official){
+        await editCertificate(vm.ctx,{personId:state.certPerson,clubId:state.club})
+        return
+      }
+      const record=data.certificates.find(r=>r.id===(certPhoto||certEdit||certDelete))
+      if(!record)return
+      if(certPhoto)await viewCertificate(vm.ctx,record)
+      else if(canEdit(record)){
+        if(certEdit)await editCertificate(vm.ctx,{record})
+        else await deleteCertificate(vm.ctx,record)
+      }
+    }catch(err){vm.ctx.toast(err.message)}
+    finally{button.disabled=false}
+  }
   root.addEventListener('click',e=>{
     const b=e.target.closest('button')
     if(!b)return
@@ -172,6 +296,41 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     if('rosterBack' in key)return back()
     if('showDemo' in key)return switchSource('all')
     if(key.source)return switchSource(key.source)
+    if(!official&&'portraitPick' in key){
+      selectPortrait(key.portraitPick)
+      $('[name=portraitPerson]').focus()
+      return
+    }
+    if(!official&&('portraitOpen' in key||'portraitPerson' in key||'portraitBack' in key)){
+      state.portraitView=!('portraitBack' in key)
+      if(state.portraitView)portraitOrigin=b
+      state.portraitPerson=key.portraitPerson||''
+      showDirectory()
+      const origin=portraitOrigin?.isConnected?portraitOrigin:$('[data-portrait-open]')
+      if(state.portraitView)$('[name=portraitPerson]').focus()
+      else origin.focus()
+      return
+    }
+    if('certClear' in key){
+      const input=$('[data-cert-search]')
+      state.certQuery=input.value=''
+      listCertificates()
+      input.focus()
+      return
+    }
+    if('certLibrary' in key||key.certPerson||'certAll' in key||'certBack' in key){
+      state.portraitView=false
+      const previous=state.certPerson
+      state.certView=!('certBack' in key)
+      state.certPerson=key.certPerson||''
+      state.certQuery=$('[data-cert-search]').value=''
+      showDirectory()
+      const member=previous&&$(`[data-cert-person="${CSS.escape(previous)}"]`)
+      const target=state.certView?$('[data-cert-back]'):member||$('[data-cert-library]')
+      target.focus()
+      return
+    }
+    if('certAdd' in key||key.certPhoto||key.certEdit||key.certDelete)return certificateAction(b)
     if(b.matches('.yr-expand')){
       const opened=$('.yr-directory').classList.toggle('yr-open')
       if(opened)revealClub()
@@ -203,7 +362,9 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     if($('.yr-directory').classList.contains('yr-open'))$('.yr-expand').click()
   }
   $('[name=rosterClub]').onchange=e=>pick(e.target.value)
+  if(!official)$('[name=portraitPerson]').onchange=e=>selectPortrait(e.target.value)
   $('[name=clubSearch]').oninput=e=>{state.clubQuery=e.target.value;filterClubs()}
+  $('[data-cert-search]').oninput=e=>{state.certQuery=e.target.value;listCertificates()}
   if(!official)$('[name=memberSearch]').oninput=e=>{state.query=e.target.value;state.page=1;listMembers()}
   filterClubs()
   selectClub()

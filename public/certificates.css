@@ -1,0 +1,28 @@
+.cert-modal{width:min(500px,94vw);max-width:none;max-height:93dvh;padding:22px;border:0;border-radius:20px;color:#192539;background:white;box-shadow:0 18px 80px #212f492b;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.cert-modal::backdrop{background:#19253966}
+.cert-modal header,.cert-modal footer{display:flex;gap:10px;align-items:center}
+.cert-modal header{justify-content:space-between}
+.cert-modal h2{margin:0;font-size:20px}
+.cert-modal p{margin:6px 0 0;font-size:14px;color:#606c80}
+.cert-modal label{display:block;min-width:0;margin-top:14px;font-weight:650}
+.cert-modal small{font-weight:400;font-size:13px;color:#677387}
+.cert-fields{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+.cert-modal :is(select,input:not([type=checkbox])){display:block;width:100%;min-width:0;min-height:44px;margin-top:6px;border:1px solid #dce1e9;border-radius:10px;padding:9px 11px;font-weight:400;font-size:15px;background:white}
+.cert-modal :is(select,input):focus-visible{outline:2px solid #ef8d62;outline-offset:2px}
+.cert-modal [type=file]::file-selector-button{margin-right:10px;border:0;border-radius:6px;color:#b93e0e;background:#fff0e5;padding:5px 10px;cursor:pointer}
+.cert-modal .cert-remove{display:flex;gap:6px;align-items:center;margin:8px 0;font-weight:400}
+.cert-modal [type=checkbox]{accent-color:#dd5019}
+.cert-modal footer{justify-content:flex-end;margin-top:20px}
+.cert-modal button{min-height:42px;padding:0 16px;border:0;border-radius:11px;color:#495972;background:#f4f6f8;font-weight:650}
+.cert-modal header button{padding:0;flex:none;width:34px;min-height:34px;font-size:22px;border-radius:50%;font-weight:400}
+.cert-modal button[type=submit]{color:white;background:#d44918}
+.cert-modal button:hover{filter:brightness(.96)}
+.cert-modal form[inert]{opacity:.6}
+.cert-modal [role=alert]{color:#b23535}
+.cert-preview{width:fit-content;max-width:94vw}
+.cert-preview img{display:block;margin:12px auto 0;max-width:100%;max-height:72dvh}
+@media(max-width:480px){
+  .cert-modal{padding:16px}
+  .cert-fields{grid-template-columns:1fr;gap:0}
+  .cert-modal :is(input:not([type=checkbox]),select){font-size:16px}
+}

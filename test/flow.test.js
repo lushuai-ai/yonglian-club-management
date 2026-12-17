@@ -66,7 +66,7 @@ function scenario(name, run) {
       reject: (role, action, args) => request(role, action, args, 'reject'),
       // 重复点击可返回原结果或业务错误。两种情况都要核对最终状态。
       repeat: (role, action, args) => request(role, action, args, 'repeat'),
-    });
+    }, t);
   });
 }
 
@@ -90,6 +90,28 @@ function event(data, id, status) {
   assert.equal(matches[0].status, status);
   return matches[0];
 }
+
+scenario('羽毛球体验训练仅一场，张三可自行报名，重启保持选择，恢复样本后可重新选择', async ({state,act,reject,restart})=>{
+  const trials=async()=> (await state(member)).trainingHub.sessions.filter(t=>t.outsideClub&&t.allowTrial)
+  const initial=await trials()
+  assert.equal(initial.length,1)
+  const {id}=initial[0]
+  fields(initial[0],{clubId:'C06',title:'羽毛球基础步法训练',date:'2026-12-21',slot:'18:00–19:30',
+    notified:true,registered:false,completed:false,recurring:false,signupCount:0})
+  const session={kind:'training',id}
+  await reject(member,'attendance.sign',session)
+  await reject(leader,'training.trial',{sessionId:id,allowTrial:false})
+  await act(member,'roster.signup',{...session,trial:true})
+  await restart()
+  const signed=await trials()
+  assert.equal(signed.length,1)
+  fields(signed[0],{id,registered:true,signupCount:1})
+  await act(member,'roster.cancel',session)
+  fields((await trials())[0],{registered:false,signupCount:0})
+  await act(admin,'reset',{confirm:'RESET'})
+  assert.equal((await trials()).length,1)
+  fields((await trials())[0],{registered:false,signupCount:0})
+})
 
 scenario('初始台账、去重会籍、历史参考', async ({ state }) => {
   const before = await state();
@@ -129,7 +151,8 @@ scenario('活动草稿只补问缺项，计算模拟报价且不改账', async (
   assert.deepEqual(after.stats, before.stats);
 });
 
-scenario('预算拦截、退回重提、发布报名、结算回补、重启和报表筛选', async ({ state, act, reject, repeat, restart }) => {
+scenario('预算拦截、退回重提、发布报名、结算回补、重启和报表筛选', async ({ state, act, reject, repeat, restart }, t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-17T12:00:00+08:00'));
   const before = await state();
   budget(before, 0);
   for (const amount of [1_000_100, 50_000.5]) {
@@ -159,31 +182,35 @@ scenario('预算拦截、退回重提、发布报名、结算回补、重启和�
   await repeat(admin, 'review', { id, approve: true });
   const published = await state(member);
   budget(published, 50_000);
-  assert.equal(published.stats.events, 5);
+  assert.equal(published.stats.events, 4, '只发布且尚未结束的活动不进入年度台账');
   event(published, id, '报名中');
   assert.equal((await act(member, 'signup', { id })).status, '已报名');
   await repeat(member, 'signup', { id });
   const roster = event(await state(leader), id, '报名中').signups;
   assert.equal(roster.length, 1);
   fields(roster[0], { id: member, name: '张三', status: '已报名' });
+  const settlement = { id, actual: 30_000, note: '', coachAttended: false };
+  await reject(admin, 'settle', settlement);
   await act(leader, 'end', { id });
   event(await state(), id, '待结算');
-  const settlement = { id, actual: 30_000, note: '', coachAttended: false };
-  await act(leader, 'settle', settlement);
-  event(await state(), id, '结算待审');
+  await reject(leader, 'settle', settlement);
+  await reject(member, 'settle', settlement);
   await reject(leader, 'audit', { id, approve: true });
-  await act(admin, 'audit', { id, approve: false, note: '复核实付' });
-  const returned = await state();
-  budget(returned, 50_000);
-  event(returned, id, '结算退回');
-  await act(leader, 'settle', settlement);
-  await act(admin, 'audit', { id, approve: true });
-  await repeat(admin, 'audit', { id, approve: true });
+  await reject(admin, 'audit', { id, approve: true });
+  const waiting = await state();
+  assert.equal(waiting.stats.events, 5, '结束即计入，不必等到结算');
+  budget(waiting, 50_000);
+  event(waiting, id, '待结算');
+  fields(await act(admin, 'settle', settlement), { id, status: '已结算' });
+  await reject(admin, 'settle', { ...settlement, actual: 20_000 });
   const done = await state();
   budget(done, 0, 30_000);
+  budget(await state(leader), 0, 30_000);
   const bill = event(done, id, '已结算');
   fields(bill, { budget: 50_000, actual: 30_000, signups: roster, plan: revised.plan });
-  for (const note of ['补充行程', '复核实付']) assert.ok(bill.logs.some(log => log.note === note), note);
+  assert.ok(bill.logs.some(log => log.note === '补充行程'));
+  assert.equal(bill.logs.filter(log => log.action.includes('结算')).length, 1);
+  fields(bill.logs.at(-1), { actor: done.roles[admin].name, action: '完成结算', note: '实付 ¥300 · 回补 ¥200' });
   assert.deepEqual(done.official, before.official);
   await restart();
   const restored = await state();
@@ -205,24 +232,42 @@ scenario('预算拦截、退回重提、发布报名、结算回补、重启和�
   assert.deepEqual((await state()).stats, done.stats);
 });
 
-scenario('超批复一分钱也须说明，审核后按实付入账', async ({ state, act, reject }) => {
+scenario('超批复一分钱也须说明，管理员结算时按实付入账', async ({ state, act, reject }) => {
   const { id } = await act(leader, 'submit', form);
   await act(admin, 'review', { id, approve: true });
   await act(leader, 'end', { id });
   const actual = 50_001;
-  await reject(leader, 'settle', { id, actual, note: '  ', coachAttended: false });
+  await reject(admin, 'settle', { id, actual, note: '  ', coachAttended: false });
   const unchanged = await state();
   event(unchanged, id, '待结算');
   budget(unchanged, 50_000);
   const note = '实际保费调整';
-  await act(leader, 'settle', { id, actual, note, coachAttended: false });
-  const pending = await state();
-  fields(event(pending, id, '结算待审'), { actual, note });
-  budget(pending, 50_000);
-  await act(admin, 'audit', { id, approve: true });
+  await act(admin, 'settle', { id, actual, note, coachAttended: false });
   const done = await state();
   budget(done, 0, actual);
-  event(done, id, '已结算');
+  const bill = event(done, id, '已结算');
+  fields(bill, { actual, note });
+  assert.match(bill.logs.at(-1).note, /追加占用 ¥0\.01 · 实际保费调整/);
+});
+
+scenario('多张活动单按各自的预占转入已结算金额，重复请求不重复扣款', async ({ state, act, reject }) => {
+  const first = await act(leader, 'submit', form);
+  const second = await act(leader, 'submit', { ...form, name: '新年交流会', lines: [{ category: '印刷费', amount: 20_000 }] });
+  for (const { id } of [first, second]) {
+    await act(admin, 'review', { id, approve: true });
+    await act(leader, 'end', { id });
+  }
+  budget(await state(), 70_000);
+  const payment = { id: second.id, actual: 15_000, coachAttended: false };
+  await act(admin, 'settle', payment);
+  await reject(admin, 'settle', payment);
+  const partial = await state();
+  budget(partial, 50_000, 15_000);
+  event(partial, first.id, '待结算');
+  event(partial, second.id, '已结算');
+  await act(admin, 'settle', { id: first.id, actual: 50_000, coachAttended: false });
+  budget(await state(), 0, 65_000);
+  budget(await state(leader), 0, 65_000);
 });
 
 scenario('满额、候补和取消递补均不计入年度活动', async ({ state, act, repeat }) => {
@@ -254,10 +299,14 @@ scenario('拒绝无场次签到，会员和教练分开计数，完成去重，�
   assert.match((await reject(member, 'daily')).error, /活动或训练/);
   assert.match((await reject(member, 'attendance.sign', {kind:'daily'})).error, /活动或训练/);
   assert.match((await reject(member, 'attendance.sign', {kind:'activity'})).error, /活动或训练/);
+  assert.match((await reject(member, 'checkin')).error, /报名/);
+  assert.match((await reject(member, 'attendance.sign', {kind:'training', id:1})).error, /报名/);
   const daily = await state(member);
   assert.equal(daily.daily, false);
   assert.deepEqual(daily.attendance.records, []);
   assert.equal(daily.training.member, false);
+  assert.equal(daily.training.signupCount, 0);
+  await act(member, 'roster.signup', {kind:'training', id:1});
   await act(member, 'checkin');
   await repeat(member, 'checkin');
   await reject(coach, 'checkin');

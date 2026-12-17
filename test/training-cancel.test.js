@@ -96,6 +96,7 @@ test('取消已签到训练时保留原记录，撤回积分与出勤，重排�
   const sessions=act(admin,'training.schedule',{...plan,coachId:teacher,notify:true}).ids
   act(lead,'notify')
   for(const id of [1,...sessions]){
+    act(member,'roster.signup',{kind:'training',id})
     act(member,'checkin',{sessionId:id})
     assert.equal(state(member).merit.points,2)
     const lesson=state().trainingHub.sessions.find(r=>r.id===id)

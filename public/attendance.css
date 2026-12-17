@@ -52,9 +52,11 @@ dialog.mc-attendance{
 .mc-attendance #ma-tip{margin-top:15px;color:var(--ma-muted);font-size:13px}
 .mc-attendance footer{border-top:1px solid var(--ma-edge);padding:16px var(--ma-pad) calc(16px + env(safe-area-inset-bottom))}
 .mc-attendance [role=alert]{color:#b42318;border-radius:10px;padding:8px 10px;background:#fff3eb;margin-bottom:12px}
+.mc-attendance .ma-submit{display:flex;gap:10px}
 .mc-attendance footer button{
   width:100%;min-height:46px;border-radius:13px;font-size:16px;background:linear-gradient(105deg,#fd712b,#ee5020);color:#fff
 }
+.mc-attendance [data-attendance-submit]:enabled+[data-attendance-end]{background:#ffebe0;color:var(--ma-hot)}
 .mc-attendance footer button:disabled{background:#edf0f4;color:#586479}
 .mc-attendance select:disabled{cursor:default;color:var(--ma-muted);opacity:1;background:#faf8f5}
 @media(max-width:540px){

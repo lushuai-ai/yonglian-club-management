@@ -38,8 +38,8 @@ function candidates(data,now=dateCN()){
     add(e,'event',joined?'joined':'trial',mine||(full?'可候补':'可报名'),description)
   }
   for(const t of trainingHub.sessions){
-    if(t.notified&&!t.completed&&!t.member&&t.roster.includes(personId)){
-      add(t,'training','joined',t.registered?'已报名':'已排课',[t.course,t.hours&&t.hours+' 课时'].filter(Boolean).join(' · '))
+    if(t.notified&&!t.completed&&!t.member&&(t.roster.includes(personId)||t.outsideClub)){
+      add(t,'training',t.outsideClub?'trial':'joined',t.registered?'已报名':'已排课',[t.course,t.hours&&t.hours+' 课时'].filter(Boolean).join(' · '))
     }
   }
   return [...rows.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time,'en'))
@@ -95,8 +95,8 @@ function reason(x,link,question){
   if(!why){
     if(/下班|晚上|傍晚|晚间/.test(question))why='这场安排在傍晚或晚上，符合你想下班后参加的时间。'
     else if(/周末|双休/.test(question))why='这场正好在周末，符合你留出的时间。'
-    else if(x.kind==='training')why='这是你所在俱乐部已通知的训练，可以跟队练习。'
     else if(x.scope==='trial')why='你还没加入这个俱乐部，可以先体验一次再决定是否入会。'
+    else if(x.kind==='training')why='这是你所在俱乐部已通知的训练，可以跟队练习。'
     else why=`你已加入${x.clubName}，可以和本队伙伴一起参加。`
   }
   const detail=focus?(x.kind==='training'?'课程为':'')+focus+'。':''

@@ -4,11 +4,22 @@ const path=require('node:path')
 const fs=require('node:fs')
 const {openStore}=require('./store')
 const {snapshot}=require('./state')
+const {seedTrialTraining}=require('./training')
+const {seedReviewExamples}=require('./review-examples')
 const root=path.join(__dirname,'public')
 const dbDefault=path.join(__dirname,'.demo','clubs.sqlite')
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'}
-function createApp({dbPath=dbDefault}={}) {
+function resetDemo(store,reviewExamples=true){
+  store.transaction(()=>{
+    store.reset()
+    seedTrialTraining(store)
+  })
+  if(reviewExamples)seedReviewExamples(store)
+}
+function createApp({dbPath=dbDefault,reviewExamples=dbPath===dbDefault}={}) {
   const store=openStore(dbPath)
+  store.transaction(()=>seedTrialTraining(store))
+  if(reviewExamples)seedReviewExamples(store)
   const server=http.createServer(async(req,res)=>{
     const send=(status,body,type='application/json')=>{
       res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
@@ -51,7 +62,7 @@ function createApp({dbPath=dbDefault}={}) {
         if(!input || typeof input!=='object' || !Object.hasOwn(store.roles,input.role))return send(403,{error:'请先选择演示身份'})
         if(url.pathname==='/api/notice'&&input.action!=='notice.parse')return send(400,{error:'此处仅接收活动通知'})
         if(input.action==='reset' && input.role==='M004' && input.confirm==='RESET'){
-          store.transaction(store.reset)
+          resetDemo(store,reviewExamples)
           return send(200,{ok:true})
         }
         const result=await require('./actions').perform(store,input)
@@ -70,7 +81,7 @@ function createApp({dbPath=dbDefault}={}) {
 if(require.main===module){
   if(process.argv.includes('--reset')){
     const s=openStore(dbDefault)
-    s.transaction(s.reset);s.db.close()
+    resetDemo(s);s.db.close()
     console.log('本地演示样本已恢复，请刷新页面。')
   }else{
     const app=createApp()

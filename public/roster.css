@@ -59,15 +59,39 @@
 .yr-panel footer{font-size:.91em;color:var(--yr-muted);border-top:1px solid var(--yr-line);padding:10px var(--yr-gap);min-height:53px;display:flex;align-items:center}
 .yr-members .yd-segment{margin-left:auto}
 .yr-members .yd-segment button{white-space:nowrap;padding:5px clamp(7px,.85vw,16px);font-size:.92em}
-.yr-members .yr-search{width:31%;max-width:390px}
+.yr-members .yr-search{flex:1 1 185px;max-width:390px}
+.yr-members .yr-tools{flex-wrap:wrap}
+.yr-panel[hidden],.yr-cert-filters [hidden]{display:none}
+.yr-library,.yr-cert-count,.yr-cert-filters button{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:7px;color:var(--yd-burn);font-weight:600;background:#fff1e9;white-space:nowrap;font-size:.91em}
+.yr-library{gap:6px;background:white;border:1px solid #ffc6a6;padding:6px 9px}
+.yr-library:hover,.yr-cert-filters button:hover{background:#ffe8d8}
+.yr-cert-count{background:none;color:var(--yr-muted);font-weight:400;padding:6px 0}
+.yr-certified{color:#087760;font-weight:600}
+.yr-cert-count:hover,.yr-cert-actions button:hover{color:var(--yd-burn);text-decoration:underline}
+.yr-certificates .yr-tools{flex-wrap:wrap;min-height:0}
+.yr-certificates .yd-primary{margin-left:auto;padding:8px 12px}
+.yr-cert-filters{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--yr-gap) 14px}
+.yr-cert-filters button{white-space:normal;overflow-wrap:anywhere}
+.yr-cert-filters .yr-search{flex:1 0 min(280px,100%)}
+.yr-cert-list article{padding:14px var(--yr-gap);display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--yr-line);overflow-wrap:anywhere}
+.yr-cert-list article:hover{background:#fafbfc}
+.yr-cert-list h3{font-size:1em}
+.yr-cert-list p{font-size:.92em;color:#526076;margin-top:5px}
+.yr-cert-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:5px 14px;flex:none;max-width:36%;font-size:.92em;text-align:right}
+.yr-cert-actions small{width:100%;font-size:.95em;color:var(--yr-muted)}
+.yr-cert-actions button{font-weight:600;color:var(--yd-burn);padding:5px 0}
+.yr-cert-actions [data-cert-delete]{color:#ba3226}
 .yr-table table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}
 .yr-table th,.yr-table td{padding:10px 8px;border-bottom:1px solid #edf0f4;overflow-wrap:anywhere}
 .yr-table th:first-child,.yr-table td:first-child{padding-left:var(--yr-gap);width:22%}
-.yr-table th:nth-child(2){width:13%}
-.yr-table th:nth-child(4){width:10%}
-.yr-table th:last-child{width:14%}
+.yr-table th:nth-child(2),.yr-table th:nth-child(4){width:10%}
+.yr-table th:nth-child(5){width:11%}
+.yr-table th:last-child{width:12%}
 .yr-table td{font-size:.97em;color:#576479;height:57px}
-.yr-name{gap:10px;color:#202d42}
+.yr-name{gap:7px;color:#202d42;max-width:100%;overflow-wrap:anywhere}
+.yr-name svg{color:var(--yr-muted)}
+.yr-name:hover,.yr-name:hover svg,.yr-participation button:hover{color:var(--yd-burn)}
+.yr-name:hover strong{text-decoration:underline}
 .yr-name i{width:32px;height:32px;border-radius:50%;background:#ebeffe;color:#495bb0;font-weight:600;font-size:.94em}
 tr:nth-child(3n+2) .yr-name i{background:#e0f4ef;color:#17765f}
 tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
@@ -83,6 +107,62 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
 .yr-pager button:disabled{opacity:.42;cursor:default}
 .yr-empty{text-align:center;padding:45px 15px;color:var(--yr-muted)}
 .yr-empty button{display:block;margin:12px auto}
+/* Member portraits use the same club selection as the roster and certificate library. */
+.yr-portrait .yr-tools{min-height:0;flex-wrap:wrap;border-bottom:1px solid var(--yr-line)}
+.yr-portrait .yr-select{margin-left:auto;max-width:100%}
+.yr-portrait-content{padding:var(--yr-gap);overflow-wrap:anywhere}
+.yr-portrait-title,.yr-portrait h4,.yr-distribution>div,.yr-participant article,.yr-attendance{display:flex;align-items:center;gap:8px}
+.yr-portrait-title{justify-content:space-between;flex-wrap:wrap}
+.yr-portrait h3{font-size:1.13em}
+.yr-portrait-title button{color:var(--yd-burn);font-size:.92em;font-weight:600}
+.yr-portrait p,.yr-portrait small{font-size:.91em;color:var(--yr-muted);font-weight:400}
+.yr-portrait p{margin-top:4px}
+.yr-portrait h4{font-size:1.03em;margin-bottom:10px}
+.yr-portrait h4 small{margin-left:auto;font-size:.87em;text-align:right}
+.yr-compare{display:grid;grid-template-columns:1fr 1fr;gap:var(--yr-gap);margin:var(--yr-gap) 0}
+.yr-compare section{background:#f6f8fa;border-radius:10px;padding:12px 14px}
+.yr-compare svg{color:#4567b9}
+.yr-compare section+section svg{color:#087760}
+.yr-bar{display:grid;grid-template-columns:4.2em 1fr minmax(2em,auto);align-items:center;gap:8px;color:#556479;font-size:.93em}
+.yr-bar+.yr-bar{margin-top:6px}
+.yr-bar span{border-radius:9px;height:8px;background:#e7ebf0}
+.yr-bar i{display:block;height:100%;border-radius:inherit;background:#6687d9}
+.yr-bar b{text-align:right;color:#3558ab;font-size:1.1em}
+.yr-visits i{background:#1aa38b}
+.yr-visits b,.yr-participation b{color:#087760}
+.yr-distribution{border-bottom:1px solid var(--yr-line);padding-bottom:var(--yr-gap);margin-bottom:var(--yr-gap)}
+.yr-distribution>div[aria-hidden]{border-radius:5px;overflow:hidden;gap:0}
+.yr-distribution>div:last-child{flex-wrap:wrap;justify-content:space-between;margin-top:9px}
+.yr-distribution span{font-size:.91em;color:#53637a}
+.yr-distribution b{color:var(--yd-ink)}
+.yr-distribution :is(i,span):nth-child(1){--tone:#745acf}
+.yr-distribution :is(i,span):nth-child(2){--tone:#6687d9}
+.yr-distribution :is(i,span):nth-child(3){--tone:#1aa38b}
+.yr-distribution :is(i,span):nth-child(4){--tone:#d4dbe5}
+.yr-distribution i{height:10px;background:var(--tone)}
+.yr-distribution span::before{content:"";display:inline-block;background:var(--tone);width:9px;height:9px;margin-right:6px;border-radius:50%}
+.yr-participation>div,.yr-participation button{display:grid;grid-template-columns:1.5fr 1fr 1fr .75fr;gap:6px;text-align:right;align-items:center;width:100%;padding:9px 12px}
+.yr-participation>div{font-size:.9em;color:#566477;background:#f6f7f9;border-radius:8px;text-align:left}
+.yr-participation>div span{text-align:right}
+.yr-participation button{border-bottom:1px solid var(--yr-line);color:#49576d}
+.yr-participation button:hover{background:#fff7f1}
+.yr-participation button span:first-child{text-align:left;font-weight:600}
+.yr-participation button small{display:block}
+.yr-participant section+section{margin-top:var(--yr-gap);padding-top:var(--yr-gap);border-top:1px solid var(--yr-line)}
+.yr-participant article{justify-content:space-between;padding:10px 0}
+.yr-participant article+article:not(.yr-award){border-top:1px solid #edf0f4}
+.yr-participant .yr-award{justify-content:flex-start;align-items:flex-start;background:#fffaef;color:#8b4e0e;border-radius:9px;padding:12px;margin-top:8px}
+.yr-attendance{white-space:nowrap;font-size:.9em}
+.yr-attendance>*{border-radius:6px;padding:4px 7px}
+.yr-attendance span{background:#edf2ff;color:#3558ab}
+.yr-attendance b{background:#e2f8f0;color:#087760}
+.yr-attendance small{background:#f5f6f8;font-size:1em}
+@media(min-width:991px) and (max-width:1300px){
+  .yr-members .yr-search{max-width:none}
+  .yr-members .yr-tools{gap:8px}
+  .yr-members .yr-library{padding:6px 8px}
+  .yr-members .yr-library svg:last-child{display:none}
+}
 @media(max-width:1170px){
   .yr-board{--yr-edge:14px}
   .yr-metrics article{padding:12px;gap:8px}
@@ -91,8 +171,11 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
   .yr-members .yr-search,.yr-directory .yr-search{flex:1 0 100%;max-width:none}
   .yr-tools{min-height:118px}
   .yr-name i{display:none}
-  .yr-table th:first-child,.yr-table td:first-child{width:19%}
-  .yr-table th:last-child{width:16%}
+  .yr-table th:first-child,.yr-table td:first-child{width:22%}
+  .yr-table th:nth-child(2),.yr-table th:nth-child(4){width:12%}
+  .yr-cert-list article{flex-direction:column;align-items:flex-start;gap:6px}
+  .yr-cert-actions{max-width:100%;text-align:left;justify-content:flex-start}
+  .yr-cert-actions small{width:auto}
 }
 @media(max-width:990px){
   .yr-board{height:auto;min-height:100dvh}
@@ -107,10 +190,16 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
   .yr-open .yr-club-scroll{max-height:300px;flex:auto}
   .yr-directory .yr-expand{display:flex;align-items:center;margin-left:auto;color:var(--yd-burn)}
   .yr-open .yr-expand svg{transform:rotate(180deg)}
-  .yr-members .yr-table{flex:auto;overflow:visible}
+  .yr-members .yr-table,.yr-cert-list,.yr-portrait-content{flex:auto;overflow:visible}
   .yr-members .yr-search{flex:1 0 30%}
 }
 @media(max-width:760px){
+  .yr-compare{grid-template-columns:1fr}
+  .yr-portrait .yr-select{flex:1 0 100%}
+  .yr-distribution>div:last-child{display:grid;grid-template-columns:1fr 1fr}
+  .yr-participation>div,.yr-participation button{font-size:12px;grid-template-columns:1.25fr 1fr 1fr .7fr;padding:9px 4px;gap:4px}
+  .yr-participation button svg{display:none}
+  .yr-attendance{flex-direction:column;gap:4px}
   .yr-header{display:grid;grid-template-columns:1fr auto;gap:10px}
   .yr-header h1{border:0;padding:0;text-align:right;font-size:18px}
   .yr-header .yd-return{justify-self:start}
@@ -141,10 +230,20 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
   .yr-table td,.yr-table td:first-child{padding:0;border:0;width:auto;height:auto}
   .yr-table td:nth-child(3){grid-column:1/-1;grid-row:3}
   .yr-table td:nth-child(4){grid-column:3;grid-row:1}
-  .yr-table td:nth-child(5){grid-column:1/-1;grid-row:2;font-size:12px}
+  .yr-table td:nth-child(5){grid-column:1/3;grid-row:2;font-size:12px}
   .yr-table td:nth-child(5)::before{content:"会籍来源　"}
+  .yr-table td:nth-child(6){grid-column:3;grid-row:2;text-align:right}
+  .yr-table td:nth-child(6) button::before{content:"持证"}
+  .yr-table td:nth-child(4){text-align:right}
+  .yr-certificates .yr-tools{gap:7px}
+  .yr-certificates .yd-primary{font-size:13px;padding:7px}
 }
 @media(max-width:480px){
+  .yr-library{font-size:12px;padding:5px 6px;gap:4px}
+  .yr-library svg{display:none}
+  .yr-members .yr-tools{gap:6px}
+  .yr-members .yr-badge{padding:3px 5px}
+  .yr-tools h2{font-size:1.07em}
   .yr-header{padding:12px 10px;gap:8px}
   .yr-header .yd-segment button{font-size:12px;padding:6px 4px}
   .yr-members .yd-segment{order:3;flex:1 0 100%;width:100%}

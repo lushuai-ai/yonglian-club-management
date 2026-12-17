@@ -17,18 +17,18 @@ function arrange(t){
   t.after(()=>s.db.close())
   s.seed.role_assignment.find(r=>r.person_id==='M002').club_id=form.clubId
   const act=(action,fields={},role='M002')=>perform(s,{action,role,...fields})
-  const admin=(action,id,approve=true)=>act(action,{id,approve,note:approve?'':'复核金额'},'M004')
+  const settle=(id,fields)=>act('settle',{id,coachAttended:false,...fields},'M004')
   function bill(){
     const {id}=act('submit',form)
-    admin('review',id)
+    act('review',{id,approve:true},'M004')
     act('end',{id})
     return id
   }
-  return {s,act,admin,bill}
+  return {s,act,settle,bill}
 }
 
 test('活动按单一俱乐部预占；字段、人员、截止时间与分项金额校验',t=>{
-  const {s,act,admin,bill}=arrange(t)
+  const {s,act,settle,bill}=arrange(t)
   const available=id=>snapshot(s).clubs.find(c=>c.id===id).available
   const before=available('C01')
   const choir=available('C21')
@@ -47,14 +47,16 @@ test('活动按单一俱乐部预占；字段、人员、截止时间与分项�
     {actual:60000},{actuals:[60000]},{actuals:[10.5,20]},{actuals:[20000,-1]},
     {actuals:[30000,20000],actual:49000},{actuals:[50000,20001]},
     {actuals:[1,2],participants:2,performers:3}
-  ]) assert.throws(()=>act('settle',{id,coachAttended:false,...invalid}),{status:400})
+  ]) assert.throws(()=>settle(id,invalid),{status:400})
   assert.equal(s.getOrder(id).status,'待结算')
-  act('settle',{id,coachAttended:false,actuals:[40000,0],participants:25,performers:18,recap:'按泳道分组。'})
+  settle(id,{actuals:[40000,0],participants:25,performers:18,recap:'按泳道分组。'})
+  assert.equal(s.getOrder(id).status,'已结算')
   assert.equal(s.getOrder(id).actual,40000)
   assert.deepEqual(s.getOrder(id).lines.map(l=>l.actual),[40000,0])
-  admin('audit',id)
   assert.equal(available('C01'),before-40000)
   assert.equal(available('C21'),choir)
+  const club=snapshot(s,'M004').clubs.find(c=>c.id==='C01')
+  assert.deepEqual([club.reserved,club.spent],[0,40000])
   const ref=snapshot(s).histories.find(h=>h.id===id)
   assert.equal(ref.review,'按泳道分组。')
   assert.ok(ref.lines.every(l=>!Object.hasOwn(l,'actual')))
@@ -62,11 +64,11 @@ test('活动按单一俱乐部预占；字段、人员、截止时间与分项�
 
 const image=require('./fixtures/coach-photo.cjs')
 
-test('凭证和照片独立保存；附件权限、事务回滚、退回保留、替换、恢复',t=>{
-  const {s,act,admin,bill}=arrange(t)
+test('管理员结算凭证和照片独立保存，附件权限、事务回滚与恢复',t=>{
+  const {s,act,settle,bill}=arrange(t)
   const id=bill()
   const voucher={kind:'voucher',image},photo={kind:'photo',image}
-  const submit=attachments=>act('settle',{id,coachAttended:false,actuals:[50000,10000],attachments})
+  const submit=attachments=>settle(id,{actuals:[50000,10000],attachments})
   assert.throws(()=>submit([voucher,{kind:'photo',image:'invalid'}]),{status:400})
   assert.equal(s.one('SELECT count(*) n FROM event_files').n,0)
   submit([voucher,photo])
@@ -78,21 +80,52 @@ test('凭证和照片独立保存；附件权限、事务回滚、退回保留�
   assert.throws(()=>act('eventFile',file,'M001'),{status:403})
   assert.throws(()=>act('eventFile',{...file,id:'TRY-12'}),{status:403})
   assert.throws(()=>act('eventFile',{...file,id:'TRY-SWIM'}),{status:404})
-  admin('audit',id,false)
-  submit(undefined)
+  assert.throws(()=>submit([b]),{status:409})
   assert.deepEqual(s.getOrder(id).attachments,[a,b])
-  admin('audit',id,false)
-  submit([b])
-  assert.throws(()=>act('eventFile',file),{status:404})
   s.transaction(s.reset)
   assert.equal(s.one('SELECT count(*) n FROM event_files').n,0)
 })
 
+test('旧版结算待审和退回单可由管理员直接结算，保留原有附件或按需替换',t=>{
+  const {s,act,settle,bill}=arrange(t)
+  const {applySettlement}=require('../event-extra')
+  const club=()=>snapshot(s,'M004').clubs.find(c=>c.id===form.clubId)
+  const limit=club().available
+  const invoices=[[bill(),'结算待审'],[bill(),'结算退回']]
+  for(const [id,status] of invoices){
+    const order={...s.getOrder(id),status,coachAttended:false}
+    s.transaction(()=>{
+      applySettlement(s,{actuals:[50000,10000],attachments:[{kind:'voucher',image},{kind:'photo',image}]},order)
+      s.save(order,'M002','提交结算')
+    })
+    const [voucher,photo]=order.attachments
+    const file={id,fileId:voucher.id}
+    const pending=snapshot(s,'M004').events.find(e=>e.id===id)
+    assert.equal(pending.status,'待结算')
+    assert.deepEqual(pending.attachments,order.attachments)
+    assert.equal(pending.actual,60000)
+    const replace=status==='结算退回'
+    const before=club()
+    assert.equal(before.reserved,replace?70000:140000)
+    settle(id,{actuals:[45000,10000],attachments:replace?[photo]:undefined})
+    const after=club()
+    assert.equal(after.reserved,before.reserved-70000)
+    assert.equal(after.spent,before.spent+55000)
+    assert.equal(after.available,before.available+15000)
+    const saved=s.getOrder(id)
+    assert.equal(saved.status,'已结算')
+    assert.equal(saved.actual,55000)
+    assert.deepEqual(saved.attachments,replace?[photo]:[voucher,photo])
+    if(replace)assert.throws(()=>act('eventFile',file),{status:404})
+    else assert.equal(act('eventFile',file).image,image)
+  }
+  assert.equal(club().available,limit-110000)
+})
+
 test('同奖不同人、集体奖与多平台报道，缺失值和零分开，保留所属俱乐部',t=>{
-  const {s,act,admin,bill}=arrange(t)
+  const {s,act,settle,bill}=arrange(t)
   const id=bill()
-  act('settle',{id,coachAttended:false,actuals:[20000,0]})
-  admin('audit',id)
+  settle(id,{actuals:[20000,0]})
   const add=fields=>act('achievement',{id,date:form.date,...fields}).record
   const honor={kind:'honor',issuer:'演示组委会',name:'优秀运动员'}
   const report={kind:'publicity',media:'文体专栏',title:'交流赛纪实',reads:100,likes:0,evaluation:'欢迎再次举办'}

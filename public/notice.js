@@ -1,6 +1,7 @@
 import {draftLines} from './proposal-budget.js'
+import {OUTREACH,OUTREACH_LABELS} from './activity-types.js'
 const labels={
-  name:'活动名称',activityType:'活动类型',level:'活动级别',date:'活动日期',startTime:'开始时间',endDate:'结束日期',endTime:'结束时间',
+  name:'活动名称',activityType:'活动类型',...OUTREACH_LABELS,level:'活动级别',date:'活动日期',startTime:'开始时间',endDate:'结束日期',endTime:'结束时间',
   location:'活动地点',organizer:'主办组织',implementer:'开展单位',handler:'经办人',purpose:'活动目的',
   attendees:'参加人员',plannedParticipants:'计划参与人数',plannedPerformers:'计划演员人数',capacity:'报名名额',deadline:'报名截止',plan:'活动方案'
 }
@@ -59,7 +60,12 @@ function bindNotice(root,ctx,draft,club,done){
     const source=q('textarea'),details=q('details'),preview=q('[data-preview]'),apply=q('[data-apply]'),parse=q('[data-parse]'),error=q('[role=alert]')
     let result=null
     function sync(){
-      apply.disabled=!result||!preview.querySelector('input:checked')
+      const type=preview.querySelector('input[value="activityType"]')?.checked?result.fields.activityType:draft.activityType
+      for(const key of Object.keys(OUTREACH_LABELS)){
+        const option=preview.querySelector(`input[value="${key}"]`)
+        if(option)option.disabled=type!==OUTREACH
+      }
+      apply.disabled=!result||!preview.querySelector('input:enabled:checked')
     }
     function review({fields,total,lines,warnings},suggestHandler){
       const row=(key,label,value,overwrite)=>`<label class="nt-row">
@@ -122,7 +128,7 @@ function bindNotice(root,ctx,draft,club,done){
     parse.onclick=()=>run(false)
     apply.onclick=()=>{
       if(!result||!root.isConnected)return dlg.close()
-      const selected=[...preview.querySelectorAll('input:checked')].map(el=>el.value)
+      const selected=[...preview.querySelectorAll('input:enabled:checked')].map(el=>el.value)
       for(const key of selected){
         if(key==='lines'){
           draft.lines=draftLines(result.lines,ctx.data.prices)

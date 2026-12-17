@@ -1,13 +1,13 @@
 'use strict'
 const {dateCN,year}=require('./store')
-const {balance,snapshot}=require('./state')
+const {balance,snapshot,orderStatus}=require('./state')
 const directory=require('./directory')
 const ext=require('./event-extra')
 const {published,belongs,openForTrial,separateSampleSeat}=require('./member-activities')
 const permissions={
- M001:['signup','cancel','checkin','poster'],
- M002:['coachProof.event','submit','end','settle','notify','complete','plan','achievement','eventFile','poster','clubProfile.save'],
- M004:['review','audit','summary','viewCertificate','eventFile','contract','importMembers','poster','clubProfile.save','model.configure','model.test','model.clear','model.status']
+ M001:['signup','cancel','checkin','poster','member.phone'],
+ M002:['submit','end','notify','complete','plan','achievement','eventFile','poster','clubProfile.save'],
+ M004:['review','settle','ledger.add','publicity.preview','publicity.import','summary','viewCertificate','eventFile','contract','supplier.save','importMembers','poster','clubProfile.save','model.configure','model.test','model.clear','model.status']
 }
 function check(ok,message,status=400) {
   if(!ok)throw Object.assign(new Error(message),{status})
@@ -26,14 +26,16 @@ function thousandths(n){
   check(Number.isFinite(n)&&n>0&&n<=1000000&&Math.round(n*1000)/1000===n,'预算数量应为正数，最多 100 万，可保留三位小数')
   return Math.round(n*1000)
 }
-function budgetLine(item,quotes){
+function budgetLine(item,quotes,catalogue){
   const category=lineText(item?.category,60)
   check(category&&hasMoney(item.amount),'请填写科目及正确的预算金额，待询价项目须先补价')
   const {amount,quantity,unitPrice,priceId}=item
   const quote=priceId?quotes.get(priceId):null
   check(!priceId||quote,'所选报价已失效，请重新选择')
+  const guidance=category.replace(/\s/g,'')==='教练指导'
+  check(!guidance||!quote||quote.guidance,'请选择带有指导标签的报价')
   // Existing clients only supplied an amount, plus optional quotation data.
-  if(!['unitPrice','unit','remark','supplier','covered','quantityExpression'].some(k=>Object.hasOwn(item,k))){
+  if(!['unitPrice','unit','remark','supplier','supplierId','covered','quantityExpression'].some(k=>Object.hasOwn(item,k))){
     check(amount>0,'预算金额须为正数，待询价项目须先补价')
     if(!quote)return {category,amount}
     const count=quantity??1
@@ -56,12 +58,26 @@ function budgetLine(item,quotes){
   }
   if(item.covered){
     check(remark,'请在备注中注明费用承担方')
-    check(!quote&&amount===0&&(unitPrice==null||unitPrice===0),'外部承担项目不得计入本队费用，请清除报价及金额')
+    check(!quote&&item.supplierId==null&&amount===0&&(unitPrice==null||unitPrice===0),'外部承担项目不得计入本队费用，请清除报价及金额')
     return {...line,covered:true,unitPrice:0}
   }
   check(unit,'请填写预算单位')
-  check(hasMoney(unitPrice)&&unitPrice>0,'请填写正确的单价，待询价项目须先补价')
-  check(amount>0&&amount===Math.round(scaled*unitPrice/1000),'预算小计须为数量乘单价并四舍五入到分，且不能为零')
+  const free=guidance&&quote?.guidance&&quote.price===0&&unitPrice===0
+  check(hasMoney(unitPrice)&&(unitPrice>0||free),'请填写正确的单价，待询价项目须先补价')
+  check((amount>0||free)&&amount===Math.round(scaled*unitPrice/1000),'预算小计须为数量乘单价并四舍五入到分，且不能为零')
+  if(item.supplierId!=null){
+    const entry=catalogue.suppliers.find(row=>row.id===item.supplierId)
+    check(entry,'供应商已停用或不存在，请重新选择')
+    check(!guidance||entry.guidance,'请选择带有指导标签的供应商')
+    check(!supplier||supplier===entry.name,'供应商名称已变更，请重新选择')
+    check(!quote||quote.supplierId===entry.id,'所选报价与供应商不一致，请重新选择')
+    Object.assign(line,{supplierId:entry.id,supplier:entry.name})
+  }else if(supplier&&!quote){
+    const entry=catalogue.byName.get(directory.supplierKey(supplier))
+    check(!entry||entry.active,'供应商已停用，请重新选择')
+    check(!guidance||entry?.guidance,'请选择带有指导标签的供应商')
+    if(entry)Object.assign(line,{supplierId:entry.id,supplier:entry.name})
+  }
   if(quote){
     check(!supplier||supplier===quote.supplier,'所选报价与供应商不一致，请重新选择')
     Object.assign(line,{priceId,quote,supplier:quote.supplier})
@@ -70,7 +86,7 @@ function budgetLine(item,quotes){
 }
 function submit(s,input) {
   const clubId=directory.requireClub(s,input.role,input.clubId).id
-  check(!input.coachId&&!input.coachName&&!input.teachingUnit,'授课教练或单位由管理员在审批时指定',403)
+  checkActivityOnly(input)
   const prev=input.id?s.getOrder(input.id):null
   if(prev)directory.requireClub(s,input.role,prev.clubId)
   check(!input.id || prev?.status==='已驳回','此申请不可重复提交，请刷新查看',409)
@@ -81,8 +97,9 @@ function submit(s,input) {
   const capacity=input.capacity??30
   check(Number.isInteger(capacity)&&capacity>=1&&capacity<=10000,'报名名额应为 1 至 10,000 的整数')
   check(Array.isArray(input.lines)&&input.lines.length&&input.lines.length<=30,'请选择预算科目，最多 30 项')
-  const quotes=new Map(directory.proposalPrices(s).map(p=>[p.id,p]))
-  const lines=input.lines.map(item=>budgetLine(item,quotes))
+  const catalogue=directory.catalogue(s,true)
+  const quotes=new Map(catalogue.prices.map(p=>[p.id,p]))
+  const lines=input.lines.map(item=>budgetLine(item,quotes,catalogue))
   const budget=lines.reduce((n,r)=>n+r.amount,0)
   const orders=s.orders()
   const {available}=balance(s,orders,clubId)
@@ -94,8 +111,9 @@ function submit(s,input) {
     directory.requireClub(s,input.role,source.clubId)
   }
   const id=prev?.id||'YL-'+year+'-'+String(orders.length+1).padStart(3,'0')
+  check(input.allowTrial===undefined||typeof input.allowTrial==='boolean','请确认是否允许其他俱乐部会员报名体验')
   const order={id,name,date,capacity,purpose:lineText(input.purpose,600),plan:lineText(input.plan,6000),lines,budget,
-    status:'待审批',clubId,reference,allowTrial:input.allowTrial===true,actual:null,note:'',数据来源:'演示数据'}
+    status:'待审批',clubId,reference,allowTrial:input.allowTrial??prev?.allowTrial??true,actual:null,note:'',数据来源:'演示数据'}
   ext.applyForm(s,input,order)
   s.save(order,input.role,prev?'重新提交':'提交申请','预占 ¥'+fmt(budget))
   return {id}
@@ -126,69 +144,41 @@ function registration(s,{id,action,role,trial},personId){
   }
   return {status:'已取消'}
 }
-function assignTeaching(s,order,input){
-  // Pending applications from earlier versions may contain a leader's choice.
-  delete order.coachId
-  delete order.coachName
-  delete order.teachingUnit
-  if(!input.approve)return
-  const coachId=lineText(input.coachId,80),unit=lineText(input.teachingUnit,80)
-  check(!coachId||!unit,'授课教练和授课单位只能指定一项')
-  if(coachId){
-    const coach=require('./training').library(s).coaches.find(c=>c.id===coachId&&c.active)
-    check(coach,'请选择教练库中可用的授课教练')
-    order.coachId=coach.id
-    order.coachName=coach.name
-  }else if(unit){
-    check(!/[\r\n]/.test(unit),'请填写单个授课单位名称')
-    order.teachingUnit=unit
-  }else{
-    order.coachId=null // Explicitly unassigned, distinct from legacy records.
-  }
+function checkActivityOnly(input){
+  check(!input.coachId&&!input.coachName&&!input.teachingUnit&&!input.coachProof&&!input.coachAttended,
+    '教练和授课单位仅适用于训练，请在训练申请或排期中安排',403)
 }
 function handleOrder(s,input){
   const {action,id,role,approve}=input
   const order=s.getOrder(id)
-  check(order && !order.isSample,'未找到活动单',404)
   const note=lineText(input.note,1000)
-  const guard=(...states)=>check(states.includes(order.status),'当前状态为「'+order.status+'」，请刷新查看最新进度',409)
-  if(action==='coachProof.event'){
-    guard('待结算','结算退回')
-    const saved=require('./coach-proof').save(s,{kind:'event',id,proof:input.coachProof,replace:true})
-    order.coachAttended=true
-    s.save(order,role,'提交教练签到凭证')
-    return saved
-  }else if(action==='end'){
+  checkActivityOnly(input)
+  if(action==='settle'&&(!order||order.isSample)){
+    check(typeof id==='string'&&id,'未找到活动单',404)
+    return require('./activity-archive').settleArchive(s,input,order,note)
+  }
+  check(order&&(!order.isSample||action==='end')&&!order.cancelledAt,'未找到活动单',404)
+  const guard=(...states)=>check(states.includes(orderStatus(order.status)),'当前状态为「'+order.status+'」，请刷新查看最新进度',409)
+  if(action==='end'){
     guard('报名中')
+    if(order.isSample)return require('./activity-archive').endSample(s,id)
     order.status='待结算'
     s.save(order,role,'结束活动')
   }else if(action==='settle'){
-    guard('待结算','结算退回')
-    const actual=ext.actualTotal(input,order)
-    check(order.lines.every((line,i)=>!line.covered||(input.actuals?.[i]??actual)===0),'外部承担项目的本队实付金额应为零')
-    check(hasMoney(actual),'请填写实际支付金额，最多保留两位小数')
-    check(actual<=order.budget || note,'实付超出批复金额，请填写超支说明')
-    const hasProof=!!s.one("SELECT 1 FROM coach_proofs WHERE kind='event' AND ref=?",id)
-    check(hasProof||input.coachAttended===false,'请上传教练姓名和打卡照片，或确认本场无教练参加')
-    check(!hasProof||input.coachAttended!==false,'已登记教练到场，请刷新后核对凭证',409)
-    Object.assign(order,{actual,note,status:'结算待审',coachAttended:hasProof})
+    guard('待结算')
     ext.applySettlement(s,input,order)
-    s.save(order,role,'提交结算','实付 ¥'+fmt(actual)+(note?' · '+note:''))
+    const {actual}=order
+    check(actual<=order.budget || note,'实付超出批复金额，请填写超支说明')
+    Object.assign(order,{note,status:'已结算'})
+    const delta=order.budget-actual
+    const diff=delta===0?'实付与批复一致':(delta>0?'回补':'追加占用')+' ¥'+fmt(Math.abs(delta))
+    s.save(order,role,'完成结算',['实付 ¥'+fmt(actual),diff,note].filter(Boolean).join(' · '))
   }else {
-    const audit=action==='audit'
-    guard(audit?'结算待审':'待审批')
+    guard('待审批')
     check(typeof approve==='boolean','请明确审核结果')
     check(approve || note,'请填写退回原因')
-    if(audit){
-      order.status=approve?'已结算':'结算退回'
-      const delta=order.budget-order.actual
-      const diff=delta===0?'实付与批复一致':(delta>0?'回补':'追加占用')+' ¥'+fmt(Math.abs(delta))
-      s.save(order,role,approve?'结算通过':'退回结算',approve?[diff,note].filter(Boolean).join(' · '):note)
-    }else{
-      assignTeaching(s,order,input)
-      order.status=approve?'报名中':'已驳回'
-      s.save(order,role,approve?'审批通过并发布':'驳回并释放预占',note)
-    }
+    order.status=approve?'报名中':'已驳回'
+    s.save(order,role,approve?'审批通过并发布':'驳回并释放预占',note)
   }
   return {id,status:order.status}
 }
@@ -206,10 +196,10 @@ function perform(s,input,principal){
     })
   }
   if(action.startsWith('roster.'))return s.transaction(()=>require('./session-roster').act(s,input,personId))
+  if(action.startsWith('certificate.'))return s.transaction(()=>require('./certificates').act(s,input,personId))
   if(role==='M002'){
     if(action==='plan')directory.requireClub(s,role,input.clubId)
-    if(['end','settle','coachProof.event','eventFile','achievement','poster','merit.attendance'].includes(action)||
-      action==='coachProof.view'&&input.kind==='event'){
+    if(['end','eventFile','poster','merit.attendance'].includes(action)){
       const order=s.getOrder(input.id)
       if(order)directory.requireClub(s,role,order.clubId)
     }
@@ -224,10 +214,12 @@ function perform(s,input,principal){
   if(action==='venue.update')return s.transaction(()=>require('./venue-snapshot').update(s,input))
   if(action.startsWith('venue.'))return require('./venue-gateway').act(s,input,principal)
   if(action==='coachProof.view')return require('./coach-proof').view(s,input)
+  if(action==='honor.view')return require('./achievements').view(s,input,personId)
   if(action.startsWith('training.'))return s.transaction(()=>require('./training').act(s,input,personId))
   if(action.startsWith('leisure.'))return s.transaction(()=>require('./leisure').act(s,input,personId))
   check(Object.hasOwn(permissions,role) && permissions[role].includes(action),'当前演示身份无权执行此操作',403)
   if(action.startsWith('model.'))return require('./model').configure(s,input)
+  if(action==='publicity.preview')return require('./publicity').preview(s,input)
   if(action==='poster'){
     const order=s.getOrder(input.id)
     check(order && (role!=='M001'||(published(order)&&(belongs(s,personId,order)||openForTrial(order)))),'未找到公开活动',404)
@@ -248,11 +240,15 @@ function perform(s,input,principal){
   }
   return s.transaction(()=>{
     switch(action){
+      case 'member.phone':return directory.savePhone(s,input,personId)
       case 'clubProfile.save':return require('./club-profile').save(s,input)
       case 'contract':return directory.contract(s,input)
+      case 'supplier.save':return directory.saveSupplier(s,input)
       case 'importMembers':return directory.processRows(s,input)
       case 'eventFile':return ext.attachment(s,input)
       case 'achievement':return require('./achievements').add(s,input)
+      case 'publicity.import':return require('./publicity').save(s,input)
+      case 'ledger.add':return require('./activity-archive').add(s,input)
       case 'viewCertificate':{
         check(Number.isSafeInteger(input.id),'证书编号无效')
         const file=s.one('SELECT image FROM certificates WHERE id=?',input.id)

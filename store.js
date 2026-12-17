@@ -4,6 +4,7 @@ const path = require('node:path')
 const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 const { samples, seedParticipants } = require('./member-activities')
+const {currentEvent}=require('./public/leader-schedule.js')
 const seedPath = path.resolve(__dirname, '..', '准备材料', 'seed')
 const tables = ['club','person','membership','role_assignment','annual_budget','activity','budget_line','price','coach','training_month','honor','publicity','certificate','teaching','organization']
 const dateCN = () => new Date(Date.now()+8*3600000).toISOString().slice(0,19).replace('T',' ')
@@ -32,7 +33,8 @@ function openStore(dbPath) {
   const changes=db.prepare('SELECT total_changes() AS n')
   const instance=randomUUID()
   let commit=0
-  const revision=()=>instance+'-'+commit
+  // A new Beijing day changes the seven-day home feed even without a write.
+  const revision=()=>instance+'-'+commit+'-'+dateCN().slice(0,10)
   const markChanged=()=>{commit++}
   function transaction(fn) {
     const before=changes.get().n
@@ -46,10 +48,14 @@ function openStore(dbPath) {
     }
     catch(err){ db.exec('ROLLBACK'); throw err }
   }
-  const modules=[require('./directory'),require('./club-join'),require('./club-profile'),require('./event-extra'),require('./coach-proof'),require('./coach-profile'),require('./training'),require('./session-roster'),require('./leisure'),require('./merit'),require('./attendance')]
+  const modules=[require('./directory'),require('./club-join'),require('./club-profile'),require('./event-extra'),require('./activity-archive'),require('./coach-proof'),require('./coach-profile'),require('./training'),require('./certificates'),require('./session-roster'),require('./leisure'),require('./merit'),require('./attendance')]
   let data
   function reset() {
-    if(data)for(const mod of modules)mod.reset?.(data)
+    if(data){
+      for(const mod of modules)mod.reset?.(data)
+      // Archived and trial activities have no order to cascade from.
+      run('DELETE FROM achievements')
+    }
     db.exec('DELETE FROM certificates')
     // Reset writes only to this database. The imported snapshot remains immutable.
     db.exec('DELETE FROM registrations; DELETE FROM log; DELETE FROM orders; DELETE FROM training; DELETE FROM daily; INSERT INTO training(id) VALUES(1);')
@@ -73,8 +79,12 @@ function openStore(dbPath) {
   const names=Object.fromEntries(people.map(p=>[p.id,p.name]))
   const showcase=samples.map(e=>({...e,clubName:seed.club.find(c=>c.id===e.clubId).name}))
   const sample=showcase.find(e=>e.id==='TRY-12')
-  const orders=()=>all('SELECT data FROM orders ORDER BY rowid DESC').map(r=>({clubId:C,...JSON.parse(r.data)}))
-  const getOrder=id=>showcase.find(e=>e.id===id)||orders().find(o=>o.id===id)
+  const orders=()=>all('SELECT data FROM orders ORDER BY rowid DESC').map(r=>currentEvent({clubId:C,...JSON.parse(r.data)}))
+  const getOrder=id=>{
+    const item=showcase.find(e=>e.id===id)
+    if(!item)return orders().find(o=>o.id===id)
+    return currentEvent(require('./activity-archive').sampleState(item,one('SELECT * FROM activity_close WHERE id=?',id)))
+  }
   const signups=id=>all('SELECT person AS id,status,trial FROM registrations WHERE oid=? ORDER BY seq',id)
     .map(({id,status,trial})=>({id,status,...(trial?{trial:true}:{}),name:Object.hasOwn(names,id)?names[id]:one('SELECT name FROM roster_import WHERE code=?',id)?.name||id}))
   function save(order,actor,action,note=''){

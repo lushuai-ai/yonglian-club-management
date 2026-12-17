@@ -4,6 +4,7 @@
 .yb-heading h2{font-size:var(--yd-title)}
 .yb-budget small{font-size:var(--yd-small);color:var(--yd-dim);font-weight:400}
 .yb-heading small{margin-left:auto;display:flex;gap:2px 24px;flex-wrap:wrap}
+.yb-heading [data-export-budget]{margin-left:6px}
 .yb-sheet,.yb-metrics>div{background:#fff;border:1px solid var(--yd-stroke);border-radius:16px;box-shadow:0 3px 10px #28364904;min-width:0}
 .yb-metrics,.yb-split{display:grid;gap:var(--yb-gap)}
 .yb-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:var(--yb-gap)}
@@ -64,9 +65,12 @@
   .yb-split{grid-template-columns:minmax(0,1fr)}
   .yb-detail{position:static;max-height:none;order:-1;overflow:visible}
   .yb-account dl{max-width:430px}
-  .yb-heading small{margin-left:0}
+  .yb-heading small{margin-left:0;order:1;flex-basis:100%}
+  .yb-heading [data-export-budget]{margin-left:auto}
 }
 @media(max-width:680px){
+  .yb-heading{gap:8px}
+  .yb-heading [data-export-budget]{padding:8px 10px;font-size:13px}
   .yb-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .yb-metrics>div{padding:12px}
   .yb-metrics dd{font-size:clamp(19px,5vw,25px)}

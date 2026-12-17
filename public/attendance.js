@@ -1,4 +1,4 @@
-import {activePerson,personName,reminders,availableActivities} from './member.js'
+import {activePerson,personName,reminders} from './member.js'
 
 const beijing=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,19).replace('T',' ')
 const labels={activity:'活动',training:'训练'}
@@ -13,11 +13,17 @@ const paths={
 }
 const icon=(key,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`
 
+export function confirmEndAttendance(e){
+  const registered=e.signups.filter(r=>r.status==='已报名')
+  const attended=registered.filter(r=>r.attended).length
+  return window.confirm(`确认结束「${e.name}」的签到？\n${e.date} · 报名 ${registered.length} 人，其中 ${attended} 人已签到。\n确认后将关闭全场报名和签到，转交管理员结算。`)
+}
+
 export function targets(ctx){
   const {data}=ctx
   const person=activePerson(ctx)
   const leading=ctx.role==='M002'
-  const rows=leading?reminders(ctx):[...reminders(ctx).filter(e=>!e.wait),...availableActivities(ctx)]
+  const rows=reminders(ctx).filter(e=>leading||!e.wait)
   return rows.map(e=>{
     const kind=e.lesson?'training':'activity'
     const record=data.attendance?.records.find(r=>r.kind===kind&&r.id===e.id&&r.valid&&r.person===person)
@@ -29,9 +35,8 @@ export function targets(ctx){
 function choices(rows,esc){
   if(!rows.length)return '<option value="">暂无可签到的活动或训练</option>'
   const groups=[
-    [rows[0].leading?'本俱乐部活动':'已报名活动',r=>r.kind==='activity'&&!r.requiresSignup&&!r.signed],
+    [rows[0].leading?'本俱乐部活动':'已报名活动',r=>r.kind==='activity'&&!r.signed],
     [rows[0].leading?'已发布训练':'已报名训练',r=>r.kind==='training'&&!r.signed],
-    ['可报名活动',r=>r.requiresSignup],
     ['已签到',r=>r.signed]
   ]
   return groups.map(([title,match])=>{
@@ -47,8 +52,7 @@ export function openAttendance(ctx,kind,id){
   if(document.querySelector('.mc-attendance[open]'))return
   const {esc}=ctx
   let rows=targets(ctx)
-  const initial=kind?rows.find(r=>r.kind===kind&&String(r.id)===String(id)):
-    rows.find(r=>!r.signed&&!r.requiresSignup)||rows.find(r=>r.signed)||rows[0]
+  const initial=kind?rows.find(r=>r.kind===kind&&String(r.id)===String(id)):rows.find(r=>!r.signed)||rows[0]
   if(kind&&!initial)return ctx.toast('当前场次不可签到，请刷新后核对报名或场次状态')
   const name=personName(ctx)
   const dialog=document.createElement('dialog')
@@ -82,14 +86,17 @@ export function openAttendance(ctx,kind,id){
     </div>
     <footer>
       <p role="alert" hidden></p>
-      <button type="button" data-attendance-enroll hidden>报名本场活动</button>
       <button type="button" data-attendance-home hidden>返回首页查看安排</button>
-      <button type="submit" data-attendance-submit></button>
+      <div class="ma-submit">
+        <button type="submit" data-attendance-submit></button>
+        ${leading?'<button type="button" data-attendance-end hidden>结束签到</button>':''}
+      </div>
     </footer>
   </form>`
   const q=selector=>dialog.querySelector(selector)
   const select=q('select'),close=q('[data-attendance-close]'),submit=q('[data-attendance-submit]')
-  const enroll=q('[data-attendance-enroll]'),home=q('[data-attendance-home]')
+  const home=q('[data-attendance-home]')
+  const finish=leading?q('[data-attendance-end]'):null
   const time=q('[name=attendanceTime]'),error=q('[role=alert]')
   const locate=q('[data-locate]'),status=q('[data-location-status]'),actions=q('.ma-map-actions')
   let selected=initial,position=null,request=0,locating=false,busy=false
@@ -97,13 +104,16 @@ export function openAttendance(ctx,kind,id){
     const at=selected?.record?.at
     time.value=selected?.signed?(at?.length===10?at+'（仅日期）':at||'时间未记录'):beijing()
   }
-  function buttons(){
-    enroll.hidden=!selected.requiresSignup
-    enroll.disabled=busy||locating
-    enroll.textContent=busy?'报名中…':'报名本场活动'
-    submit.hidden=!!selected.requiresSignup
-    submit.disabled=busy||locating||selected.signed||!!selected.requiresSignup
-    submit.innerHTML=busy?'正在签到…':selected.signed?`${icon('check')}已签到`:`${icon('check')}确认${labels[selected.kind]}签到`
+  function buttons(ending=false){
+    const activity=leading&&selected.kind==='activity'
+    submit.disabled=busy||locating||selected.signed
+    const label=activity?(selected.signed?'本人已签到':'本人签到'):selected.signed?'已签到':'确认'+labels[selected.kind]+'签到'
+    submit.innerHTML=busy&&!ending?'正在签到…':icon('check')+label
+    if(finish){
+      finish.hidden=!activity
+      finish.disabled=busy||locating||!activity
+      finish.textContent=ending?'正在结束…':'结束签到'
+    }
     select.disabled=close.disabled=locate.disabled=busy
     q('[data-clear-location]').disabled=busy
     locate.innerHTML=icon('locate')+(locating?'取消定位':position?'重新定位':'获取定位')
@@ -121,17 +131,18 @@ export function openAttendance(ctx,kind,id){
     const e=selected
     tick()
     q('.ma-event').innerHTML=`
-      <div class="ma-line"><span class="ma-badge">${labels[e.kind]}${e.isSample?' · 体验场':''} · ${e.signed?'已签到':e.requiresSignup?'待报名':leading||e.lesson?'待签到':'已报名'}</span>
+      <div class="ma-line"><span class="ma-badge">${labels[e.kind]}${e.isSample?' · 体验场':''} · ${e.signed?'已签到':leading?'待签到':'已报名'}</span>
         <strong>${esc(e.club)}</strong></div>
       <p>${icon('calendar')}<span>${esc(e.date)}　${esc(e.time)}</span></p>
       <p>${icon('pin')}<span data-attendance-place>${esc(e.place||'地点待定')}</span></p>`
     q('.ma-position').hidden=!!e.signed&&!e.record
     locate.hidden=!!e.signed
     q('[data-clear-location]').hidden=!!e.signed
-    q('#ma-tip').textContent=e.signed?'本场已签到，无需重复提交。':
-      e.requiresSignup?'请先报名，报名成功后再确认本场签到。':
+    q('#ma-tip').textContent=leading&&!e.lesson?
+      (e.signed?'你已签到。':'本人签到只记录你的出勤。')+'全场签到完成后，点「结束签到」交由管理员结算。':
+      e.signed?'本场已签到，无需重复提交。':
       leading&&e.lesson&&!e.coachId&&!e.teachingUnit?'本次记录你本人的出勤。结束训练无需等待签到。':
-      leading?'本次记录你本人的出勤。教练打卡照片请在首页的“教练签到”中上传。':
+      leading&&e.lesson?'本次记录你本人的出勤。教练照片请在本场「结束训练并提交凭证」时上传。':
       '确认后将记录本场'+labels[e.kind]+'的出勤。'
     error.hidden=true
     resetPosition()
@@ -181,45 +192,22 @@ export function openAttendance(ctx,kind,id){
     const lat=position.latitude.toFixed(6),lon=position.longitude.toFixed(6)
     window.open(`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`,'_blank','noopener,noreferrer')
   }
-  enroll.onclick=async()=>{
-    if(!selected?.requiresSignup||busy||locating)return
+  async function save(ending){
+    if(!selected||busy||locating||select.value!==selected.key)return
+    if(ending){
+      if(!leading||selected.kind!=='activity'||!confirmEndAttendance(selected))return
+    }else if(selected.signed)return
     busy=true
     error.hidden=true
-    buttons()
+    buttons(ending)
     try{
-      const result=await ctx.act('signup',{id:selected.id})
-      if(result.status!=='已报名'){
-        dialog.close()
-        await ctx.refresh()
-        return ctx.toast('本场已满，已加入候补。递补成功后可签到。')
-      }
-      selected.requiresSignup=false
-      select.innerHTML=choices(rows,esc)
-      select.value=selected.key
-      q('.ma-badge').textContent=selected.isSample?'活动 · 体验场 · 已报名':'活动 · 已报名'
-      q('#ma-tip').textContent='报名成功，请核对场次和地点，再确认签到。'
-      await ctx.refresh()
-    }catch(err){
-      error.hidden=false
-      error.textContent=err.message
-    }finally{
-      busy=false
-      buttons()
-    }
-  }
-  q('form').onsubmit=async event=>{
-    event.preventDefault()
-    if(!selected||selected.requiresSignup||busy||locating||selected.signed||select.value!==selected.key)return
-    busy=true
-    error.hidden=true
-    buttons()
-    try{
-      const result=await ctx.act('attendance.sign',{kind:selected.kind,id:selected.id,location:position})
+      const result=ending?await ctx.act('end',{id:selected.id}):
+        await ctx.act('attendance.sign',{kind:selected.kind,id:selected.id,location:position})
       dialog.close()
       try{
         await ctx.refresh()
-        ctx.toast(result.duplicate?'已签到，无需重复提交':`${labels[selected.kind]}签到成功`)
-      }catch{ctx.toast('签到已记录，请刷新查看结果')}
+        ctx.toast(ending?'签到已结束，待管理员结算':result.duplicate?'已签到，无需重复提交':`${labels[selected.kind]}签到成功`)
+      }catch{ctx.toast(ending?'签到已结束，请刷新查看结算状态':'签到已记录，请刷新查看结果')}
     }catch(err){
       busy=false
       buttons()
@@ -227,6 +215,11 @@ export function openAttendance(ctx,kind,id){
       error.hidden=false
     }
   }
+  q('form').onsubmit=event=>{
+    event.preventDefault()
+    return save(false)
+  }
+  if(finish)finish.onclick=()=>save(true)
   close.onclick=()=>dialog.close()
   dialog.oncancel=e=>{if(busy)e.preventDefault()}
   if(initial)display()
@@ -235,46 +228,50 @@ export function openAttendance(ctx,kind,id){
     select.disabled=true
     submit.hidden=submit.disabled=true
     q('.ma-position').hidden=q('.ma-event').hidden=true
-    q('#ma-tip').textContent=leading?'暂无可签到的场次。活动审批通过或训练发出通知后，可在这里签到。':'暂无可签到的场次。请从首页报名活动，或在「全部训练」中报名训练。'
+    q('#ma-tip').textContent=leading?'暂无可签到的场次。活动审批通过或训练发出通知后，可在这里签到。':'请先在首页报名活动或训练。候补场次会在递补成功后显示。'
     home.hidden=false
     home.onclick=()=>{
       dialog.close()
       document.querySelector('.yl-nav [data-go="home"]')?.click()
-      document.querySelector('.mc-grid, #mc-training, .yl-staff-panels .yl-heading')?.scrollIntoView({block:'center'})
+      document.querySelector('.mc-own .mc-title, .yl-staff-panels .yl-heading')?.scrollIntoView({block:'center'})
     }
   }
   document.body.append(dialog)
   dialog.showModal()
   const timer=setInterval(tick,1000)
-  // A member may already be looking at the sign-in sheet when a session is cancelled.
-  // Drop obsolete options without silently switching the current sign-in target.
+  // A registration or session can be cancelled in another window.
+  // Never switch the selected target silently.
   let seen=ctx.data.revision
-  async function syncTraining({detail}){
-    if(busy||seen===detail||!rows.some(r=>r.lesson))return
+  async function syncTargets({detail}){
+    if(busy||seen===detail||!selected)return
     const previous=seen
     try{
       const data=await ctx.fresh()
       if(!dialog.open||busy||seen!==previous)return
       seen=data.revision
-      const active=new Set(reminders({...ctx,data}).filter(e=>e.lesson).map(e=>e.id))
-      const next=rows.filter(r=>!r.lesson||active.has(r.id))
-      if(next.length===rows.length)return
-      if(!next.includes(selected)){
+      const next=targets({...ctx,data})
+      const current=next.find(r=>r.key===selected.key)
+      if(!current){
         dialog.close()
-        const cancelled=data.trainingHub.cancelled.some(t=>t.id===selected.id)
-        ctx.toast(cancelled?'本场训练已取消，无需签到。':'当前场次已不可签到，请核对报名或训练状态。')
+        const cancelled=selected.lesson&&data.trainingHub.cancelled.some(t=>t.id===selected.id)
+        ctx.toast(cancelled?'本场训练已取消，无需签到。':'当前场次已不可签到，请核对报名或场次状态。')
         return
       }
+      const changed=selected.signed!==current.signed
+      const sameChoices=next.length===rows.length&&next.every((r,i)=>r.key===rows[i].key&&r.signed===rows[i].signed)
+      selected=current
       rows=next
+      if(sameChoices)return
       select.innerHTML=choices(rows,esc)
       select.value=selected.key
+      if(changed)display()
     }catch{
       // Signing in still checks the current session on the server.
     }
   }
-  document.addEventListener('yl-revision',syncTraining)
+  document.addEventListener('yl-revision',syncTargets)
   dialog.onclose=()=>{
-    document.removeEventListener('yl-revision',syncTraining)
+    document.removeEventListener('yl-revision',syncTargets)
     clearInterval(timer)
     request++
     dialog.remove()

@@ -1,13 +1,13 @@
 import {rosterButton,trainingSignup,bindRoster} from './session-roster.js'
-import {totals} from './training-totals.js'
+import {trainingDetail} from './member.js'
+import {totals,trainingRecords} from './training-totals.js'
 import {mountBooking,choice} from './booking.js'
-import {requestCoachProof,viewCoachProof,confirmTrainingCancellation} from './coach-proof.js'
+import {finishLabel,finishTraining,viewCoachProof,confirmTrainingCancellation} from './coach-proof.js'
 
 const admin='M004',lead='M002',member='M001'
 const demoCoach='M003'
-const sections={coaches:'教练库与月结',sessions:'训练排期与成本',trainingApply:'训练申请',trainingReview:'训练审批'}
-const tabs={people:'教练名录',certs:'证书库',history:'对外授课',assessment:'年度考核',pay:'课时费核算',
-  apply:'发起申请',requests:'训练申请',list:'训练场次',stats:'训练统计',schedule:'新增排期',person:'教练档案',detail:'场次详情',editing:'编辑档案',upload:'上传演示证书'}
+const sections={sessions:'训练管理',trainingApply:'训练申请',trainingReview:'训练审批'}
+const tabs={apply:'发起申请',requests:'训练申请',list:'训练场次',stats:'训练统计',schedule:'新增排期',person:'教练档案',detail:'场次详情',editing:'编辑档案'}
 const source=name=>`<span class="tr-chip ${name==='演示数据'?'tr-demo':''}">${name}</span>`
 const empty=msg=>`<p class="tr-empty">${msg}</p>`
 const note=msg=>`<p class="tr-note">${msg}</p>`
@@ -19,13 +19,10 @@ const submit=label=>`<button class="tr-btn tr-main" type="submit">${label}</butt
 const digits=n=>n==null?'未填':n.toLocaleString('zh-CN')
 const stats=pairs=>`<div class="tr-stats">${pairs.map(([title,n])=>`<div><small>${title}</small><strong>${n}</strong></div>`).join('')}</div>`
 const leading=(title,tools='')=>`<div class="tr-line"><h3>${title}</h3>${tools}</div>`
-const search=label=>`<input class="tr-search" type="search" data-tr-search placeholder="${label}" aria-label="${label}">`
 const grid=(labels,rows)=>rows.length?`<div class="tr-grid"><table><thead><tr>${labels.map(l=>`<th>${l}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map(r=>`<tr data-tr-row>${r.map((c,i)=>`<td data-label="${labels[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('此范围暂无记录')
-const sum=(rows,key)=>rows.reduce((n,r)=>n+(r[key]??0),0)
+  <tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-label="${labels[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('此范围暂无记录')
 const labels=(h,id)=>h.clubs.find(c=>c.id===id)?.name||'未关联'
 const byCoach=(h,id)=>h.coaches.find(c=>c.id===id)
-const canEditCost=(role,t)=>role===admin||role===lead&&t.canViewRoster
 const signSource=(byRole,isCoach)=>byRole===admin?'管理员模拟补录':
   isCoach?(byRole===lead?'负责人代签':'原教练签到'):'本人签到'
 const proofButton=id=>next('viewProof','查看打卡照片',`data-id="${id}"`,'tr-link')
@@ -35,144 +32,67 @@ function view(ctx,ui){
   const official=!!ctx.official
   const staff=role===admin
   const manager=staff||role===lead
-  const clubs=role===lead?data.clubs.filter(c=>c.id===data.managedClubId):role===member?data.clubs.filter(c=>data.memberships.some(m=>m.person_id===personId&&m.club_id===c.id)):data.clubs
+  const clubs=role===lead?data.clubs.filter(c=>c.id===data.managedClubId):role===member?data.clubs.filter(c=>
+    data.memberships.some(m=>m.person_id===personId&&m.club_id===c.id)||
+    hub.sessions.some(t=>t.outsideClub&&t.clubId===c.id)||hub.cancelled?.some(t=>t.clubId===c.id)):data.clubs
   const requests=!manager||official?[]:hub.requests.filter(r=>staff||r.applicant===role)
   const coaches=official ? hub.coaches.filter(c=>c.source==='台账导入').map(c=>({...c,
-    active:false,edited:false,kind:'待确认',courses:[],rate:null,certificates:c.certificates.filter(f=>f.source==='台账导入')})) : hub.coaches
+    active:false,edited:false,kind:'待确认',courses:[],rate:null})) : hub.coaches
   const sessions=official?[]:hub.sessions.filter(t=>manager?
-    canEditCost(role,t)||(t.notified&&t.requestId==null):t.notified&&t.roster.includes(personId))
+    staff||t.canViewRoster||(t.notified&&t.requestId==null):t.notified&&(t.roster.includes(personId)||t.outsideClub))
   const cancelled=official?[]:(hub.cancelled||[])
-  const statements=official||!staff?[]:hub.statements
-  const certs=coaches.flatMap(c=>c.certificates.map(file=>({...file,person:c.id})))
-  return {...hub,ui,ctx,role,personId,staff,manager,official,coaches,clubs,certs,statements,sessions,cancelled,requests,esc,money,
+  return {...hub,ui,ctx,role,personId,staff,manager,official,coaches,clubs,sessions,cancelled,requests,esc,money,
     club:id=>esc(labels({clubs},id)),person:id=>esc(coaches.find(c=>c.id===id)?.name||id)}
 }
-function monthFilters(h,team=true){
+function monthFilters(h){
   const {ui,year,clubs,esc}=h
   return `<div class="tr-filters">
     <span>${year} 年</span>
     <select data-filter-month aria-label="统计月份">${option('','全年',ui.month)}
       ${Array.from({length:12},(_,i)=>option(i+1,`${i+1} 月`,ui.month)).join('')}</select>
-    ${team?`<select data-filter-club aria-label="筛选俱乐部">${clubs.length>1?option('','全部俱乐部',ui.club):''}
-      ${clubs.map(c=>option(c.id,esc(c.name),ui.club)).join('')}</select>`:''}
+    <select data-filter-club aria-label="筛选俱乐部">${clubs.length>1?option('','全部俱乐部',ui.club):''}
+      ${clubs.map(c=>option(c.id,esc(c.name),ui.club)).join('')}</select>
   </div>`
 }
-function profileLink(h,id){
-  return next('person',h.person(id),`data-person="${id}"`,'tr-link')
-}
-function profiles(h){
-  const {esc,coaches,lessons,certs,official,money}=h
-  return stats([['可选教练',official?'未确认':coaches.filter(c=>c.active).length],['待确认档案',coaches.filter(c=>!c.active).length],
-    ['证书记录',certs.length],['对外授课（课时）',sum(lessons,'hours')]])+
-    leading('档案与可教课程',official?'':next('new','＋ 新建教练','','tr-main'))+
-    note('匿名台账只作核对。确认教练类型、课程和费率后，才可用于演示排课。')+
-    search('搜索档案、课程或证书')+
-    `<div class="tr-cards">${coaches.map(c=>`<article data-tr-row class="tr-card">
-      <div class="tr-line"><b>${esc(c.name)}</b>${c.active?badge(c.kind):source(c.candidate?'教练候选':'待确认')}</div>
-      <p>${c.active?`${esc(c.courses.join('、'))} · ¥${money(c.rate)} / 课时`:c.clubIds.map(h.club).join('、')||'未关联俱乐部'}</p>
-      <p>${source(c.edited?'演示数据':c.source)}　${!official&&c.active?(c.linked?'已绑会员':'未绑会员')+' · ':''}${c.certificates.length} 张证书 · ${c.history.length} 条授课</p>
-      <span hidden>${c.certificates.map(f=>esc(f.name)).join(' ')}</span>
-      <div class="tr-actions">${next('person','查看档案',`data-person="${c.id}"`)}
-        ${official?'':next(c.active?'use':'editing',c.active?'选用排课':'确认资料',`data-person="${c.id}"`,'tr-accent')}</div>
-    </article>`).join('')}</div>`
-}
-function certificates(h,selected=false){
-  const {esc,certs,ui}=h
-  const files=certs.filter(f=>!selected||f.person===ui.person).sort((a,b)=>Number(a.source==='台账导入')-Number(b.source==='台账导入'))
-  return leading(`证书记录 · ${files.length}`,!selected||h.official?'':next('upload','上传演示证书'))+
-    (!selected?search('搜索证书、发证单位或档案'):'')+
-    grid(['证书名称','所属档案','发证单位','日期','来源'],files.map(f=>[
-      esc(f.name),selected?h.person(f.person):profileLink(h,f.person),esc(f.issuer||'未填'),esc(f.issued||'未填'),
-      f.source==='台账导入'?`持证情况 · 第 ${f.row} 行`:next('image','查看样本',`data-image="${f.id}"`,'tr-link')
-    ]))
-}
-function teaching(h,selected=false){
-  const {lessons,ui,esc}=h
-  const rows=lessons.filter(r=>!selected||r.coaches.includes(ui.person))
-  return leading(`对外授课 · ${rows.length} 条`)+
-    note(selected?'多人授课展示整条台账课时，未拆分到个人。':`原台账共 ${sum(rows,'hours')} 课时。多人授课与跨期汇总每条只计一次，未纳入训练或课时费。`)+
-    (!selected?search('搜索服务单位、俱乐部或档案'):'')+
-    grid(['日期','服务单位 / 俱乐部','授课档案','课时','台账行'],rows.map(r=>[
-      `${esc(r.date)}${r.summary?' · 汇总':''}`,`${esc(r.unit)}<br>${r.clubIds.map(h.club).join('、')}`,
-      r.coaches.map(id=>selected?h.person(id):profileLink(h,id)).join('　'),r.hours,r.row
-    ]))
+function coachStats(h,c){
+  return stats([['完成场次',c.sessions],['授课课时',c.hours],['课时费参考合计（元）',h.money(c.fee)]])+
+    note('参考金额按已完成场次的签到课时和当时费率计算。已列入活动预算的课时费，请在「结算处理」中随活动结算。')
 }
 function detail(h){
   const {ui,esc,official,money}=h
   const c=byCoach(h,ui.person)
+  if(!c)return empty('未找到教练档案，请刷新后重试')
   const actions=next('editing','编辑资料',`data-person="${c.id}"`)+(c.active?next('use','选用排课',`data-person="${c.id}"`,'tr-main'):'')
   return leading(esc(c.name),official?'':`<div class="tr-actions">${actions}</div>`)+
-    note(`${source(c.source)} ${c.edited?source('演示数据'):''}　${c.kind}　${esc(c.courses.join('、')||'可教课程未确认')}${c.active?`　¥${money(c.rate)} / 课时`:''}`)+
-    (c.active?stats([['完成场次',c.sessions],['授课课时',c.hours],['累计课时费（元）',money(c.fee)]]):'')+
-    certificates(h,true)+teaching(h,true)
+    note(`${source(c.source)} ${c.edited&&c.source!=='演示数据'?source('演示数据'):''}　${c.kind}　${esc(c.courses.join('、')||'可教课程未确认')}${c.active?`　¥${money(c.rate)} / 课时`:''}`)+
+    (c.active?coachStats(h,c):'')
 }
 function coachAccount(h,c){
   if(c?.id===demoCoach)return note('已绑定会员 M003 · 陈老师')
-  const {data,roles}=h.ctx
+  const {data,roles=data.roles}=h.ctx
   const eligible=new Set(data.memberships.map(m=>m.person_id))
   const options=data.people.filter(p=>eligible.has(p.id)&&p.id!==demoCoach&&(p.id===member||!Object.hasOwn(roles,p.id)))
-  const input=`<input name="memberId" list="tr-members" value="${h.esc(c?.memberId)}" placeholder="按姓名或编号搜索，留空不绑定" maxlength="30" autocomplete="off">
+  const input=`<input name="memberId" list="tr-members" value="${h.esc(c?.memberId||'')}" placeholder="按姓名或编号搜索，留空不绑定" maxlength="30" autocomplete="off">
     <datalist id="tr-members">${options.map(p=>`<option value="${h.esc(p.id)}">${h.esc(p.name)}</option>`).join('')}</datalist>`
-  return field('绑定会员编号（选填）',input+'<small>绑定的会员可查看此教练带队的活动和训练报名名单，包括历史场次。清空并保存可解除绑定。</small>',true)
+  return field('绑定会员编号（选填）',input+'<small>绑定的会员可查看此教练带队的训练报名名单，包括历史场次。清空并保存可解除绑定。</small>',true)
 }
 function editProfile(h){
   const {esc,ui}=h
   const c=byCoach(h,ui.person)
-  const number=(name,value,step='1')=>`<input name="${name}" type="number" min="0" step="${step}" value="${value??''}" placeholder="未设目标">`
-  return leading(c?esc(c.name):'新建演示教练')+
-    note('仅保存为本机演示资料。课时费以签到当天的费率为准，修改不追溯历史签到。')+
-    `<form class="tr-form" data-form="profile">
-      ${c?'':field('虚构称呼','<input name="name" placeholder="例如 李教练（演示）" required maxlength="24">',true)}
-      ${coachAccount(h,c)}
-      ${field('教练类型',`<select name="kind">${option('内部培养','内部培养',c?.kind)}${ui.person===demoCoach?'':option('外聘','外聘',c?.kind)}</select>`)}
-      ${field('课时费率（元）',`<input name="rate" type="number" min="0" step="0.01" required placeholder="公益授课填 0" value="${c?.rate!=null?c.rate/100:''}">`)}
-      ${field('可教课程（用顿号隔开）',`<input name="courses" required value="${esc(c?.courses.join('、')||'')}" placeholder="例如 合唱排练、声乐基础">`,true)}
-      <div class="tr-full tr-pair" data-targets ${c?.kind==='外聘'?'hidden':''}>
-        ${field('年度场次目标',number('targetSessions',c?.targetSessions))}
-        ${field('年度课时目标',number('targetHours',c?.targetHours,'0.5'))}
-      </div>
+  if(ui.person&&!c)return empty('未找到教练档案，请刷新后重试')
+  return `<form class="tr-form" data-form="profile">
+      ${field('姓名',`<input name="name" value="${esc(c?.name||'')}" placeholder="例如 李教练" required maxlength="24" ${c?'readonly':''}>`)}
+      ${field('预估报价（元/课时）',`<input name="rate" type="number" min="0" step="0.01" required placeholder="公益授课填 0" value="${c?.rate!=null?c.rate/100:''}">`)}
+      <details class="tr-full tr-coach-settings">
+        <summary>排课与会员绑定</summary>
+        ${field('教练类型',`<select name="kind">${option('内部培养','内部培养',c?.kind)}${option('外聘','外聘',c?.kind)}</select>`)}
+        ${field('可教课程（用顿号隔开）',`<input name="courses" required value="${esc(c?.courses.join('、')||'教练指导')}" placeholder="例如 合唱排练、声乐基础">`)}
+        ${coachAccount(h,c)}
+      </details>
+      ${c?.active?`<details class="tr-full tr-coach-settings"><summary>授课统计</summary>${coachStats(h,c)}</details>`:''}
+      <p class="tr-full tr-sub">课时费按签到当天的报价计算。修改报价不影响历史签到。</p>
       <div class="tr-full tr-actions">${submit('保存教练档案')}</div>
     </form>`
-}
-function upload(h){
-  return leading('为 '+h.person(h.ui.person)+' 录入证书')+note('只上传虚构演示样本。图片会在本机压缩，恢复样本时清除。')+
-    `<form class="tr-form" data-form="certificate">
-      ${field('证书名称','<input required maxlength="60" name="name" placeholder="例如 文体培训结业证">',true)}
-      ${field('发证单位','<input maxlength="80" name="issuer">')}${field('发证日期','<input type="date" name="issued">')}
-      ${field('演示样本图片','<input required type="file" name="photo" accept="image/jpeg,image/png,image/webp">',true)}
-      <div class="tr-full tr-actions">${submit('保存证书样本')}</div>
-    </form>`
-}
-function assessment(h){
-  const rows=h.coaches.filter(c=>c.kind==='内部培养')
-  const percent=(n,target)=>target?`<span>${n} / ${target} · ${Math.round(n/target*100)}%</span><progress max="${target}" value="${Math.min(n,target)}"></progress>`:'未设目标'
-  return leading(`${h.year} 年内部教练考核`)+note('按已完成训练中的教练签到核算。两项目标分别计算完成率，未设置或目标为零时不计。')+
-    grid(['内部教练','授课场次','授课课时','考核状态','操作'],rows.map(c=>[
-      profileLink(h,c.id),percent(c.sessions,c.targetSessions),percent(c.hours,c.targetHours),
-      !c.targetSessions||!c.targetHours?'目标未齐':c.sessions>=c.targetSessions&&c.hours>=c.targetHours?badge('已达标'):'进行中',
-      next('editing','设置目标',`data-person="${c.id}"`)
-    ]))
-}
-function bills(h){
-  const {statements,ui,staff,money,esc}=h
-  const rows=statements.filter(r=>!ui.month||Number(r.period.slice(-2))===Number(ui.month))
-  const proofIds=new Set(h.sessions.filter(t=>t.coachProof).map(t=>t.id))
-  const confirmButton=b=>{
-    if(b.confirmedAt)return '确认时间　'+esc(b.confirmedAt)
-    const pending=h.sessions.filter(t=>t.coachId===b.person&&t.date.startsWith(b.period)&&!t.completed)
-    if(pending.length)return `<span>当月还有 ${pending.length} 场未完成，请先核对 ${esc(pending[0].date)} 的「${esc(pending[0].title)}」。</span>`
-    return staff?next('confirm','核对并确认月结',`data-period="${b.period}" data-person="${b.person}" data-ids="${b.lineIds}"`,'tr-main'):'待管理员核对'
-  }
-  return leading('按签到核算课时费',monthFilters(h,false))+
-    note('仅列已完成的训练。按场次签到课时乘当时费率，逐场取整到分后汇总。确认后锁定该教练当月排期和核算单，不触发支付。')+
-    (rows.map(b=>`<section class="tr-box">
-      ${leading(`${esc(b.period)}　${h.person(b.person)}`,b.confirmedAt?badge('已确认'):source('待核对'))}
-      ${stats([['授课场次',b.lines.length],['授课课时',b.hours],['合计（元）',money(b.amount)]])}
-      ${grid(['授课日期','训练场次','签到来源','教练凭证','课时','费率（元）','课时费（元）'],b.lines.map(l=>[
-        l.date,esc(l.title),signSource(l.byRole,true),proofIds.has(l.sessionId)?proofButton(l.sessionId):'历史未上传',l.hours,money(l.rate),money(l.fee)
-      ]))}
-      <div class="tr-actions">${confirmButton(b)}</div>
-    </section>`).join('')||empty('此范围暂无已完成的教练签到'))
 }
 
 const feeLabels={venueFee:'场地费',instructionFee:'指导费',otherCost:'其他费用'}
@@ -181,47 +101,71 @@ function costs(t={}){
     `<input type="number" name="${k}" step="0.01" min="0" placeholder="未填" value="${t[k]==null?'':t[k]/100}">`)).join('')}</div>`
 }
 function courseChoice(h,id,selected){
-  const courses=byCoach(h,id)?.courses||[]
+  const courses=(h.availableCoaches??h.coaches).find(c=>c.id===id)?.courses||[]
   const course=selected&&!courses.includes(selected)?'':selected||courses[0]||''
   return choice('course','可教课程',courses,course)
 }
 function approvedEvents({data}){
   return data.events.filter(e=>e.clubId===data.managedClubId&&e.status==='报名中')
 }
-function linkedTeaching(h,eventId,initial={}){
-  const events=approvedEvents(h.ctx)
-  if(!eventId)return note(events.length?'日常活动可自主训练。选择对应活动后，可使用管理员指定的教练或授课单位。':
-    '本俱乐部暂无可关联的活动，可直接申请日常训练。活动预算获批后，点击「刷新」即可选择活动并查看授课安排。')
-  const event=events.find(e=>String(e.id)===eventId)
-  if(!event)return note('原活动已不可选，请重新选择对应活动或日常活动。')
-  if(!event.coachId&&!event.teachingUnit)return note('此活动未指定教练或授课单位，可直接申请无教练训练。')
-  const label=event.coachId?'授课教练':'授课单位'
-  const name=event.coachId?event.coachName||byCoach(h,event.coachId)?.name:event.teachingUnit
-  const use=String(initial.useCoach)!=='false'
-  const course=event.coachId?`<div data-linked-course ${use?'':'hidden'}>${courseChoice(h,event.coachId,initial.course)}</div>`:''
-  return choice('useCoach',label,[{id:'true',name},{id:'false',name:'无教练'}],String(use))+course+
-    '<p class="tr-sub">管理员已指定授课安排，也可选「无教练」。</p>'
+function teachingFields(h,mode,initial={}){
+  if(mode==='coach')return coachChoice(h,initial)
+  if(mode==='unit')return field('授课单位名称',`<input name="teachingUnit" required maxlength="80" placeholder="填写授课单位全称" value="${h.esc(initial.teachingUnit||'')}">`)
+  return ''
 }
 function activityChoice(h,initial){
   const eventId=String(initial.eventId||'')
   const events=approvedEvents(h.ctx).map(e=>({id:e.id,name:`${e.name} · ${e.date}`}))
+  const mode=initial.teachingMode||(initial.coachId?'coach':initial.teachingUnit?'unit':'none')
+  const modes=[{id:'none',name:'自主训练'},{id:'coach',name:'指定教练'},{id:'unit',name:'授课单位'}]
   return choice('eventId','对应活动',[{id:'',name:'日常活动'},...events],eventId)+
-    `<div data-teaching aria-live="polite">${linkedTeaching(h,eventId,initial)}</div>`
+    `<div data-teaching>${choice('teachingMode','训练方式',modes,mode)}
+      <div data-instructor aria-live="polite">${teachingFields(h,mode,initial)}</div></div>`
 }
 function arrangement(h,t){
   const event=h.esc(t.eventName||'日常活动')
   const instructor=t.coachId?`教练 ${h.esc(t.coachName||byCoach(h,t.coachId)?.name||t.coachId)}${t.course?' · '+h.esc(t.course):''}`:
-    t.teachingUnit?`授课单位 ${h.esc(t.teachingUnit)}`:'无教练'
+    t.teachingUnit?`授课单位 ${h.esc(t.teachingUnit)}`:'自主训练'
   return `${event} · ${instructor}`
 }
-function adminTeaching(h,initial){
-  const eligible=h.coaches.filter(c=>c.active)
+function coachChoice(h,initial){
+  const eligible=h.availableCoaches??h.coaches.filter(c=>c.active)
   const chosen=initial.coachId||h.ui.person||demoCoach
   const id=eligible.some(c=>c.id===chosen)?chosen:initial.coachId?'':eligible[0]?.id||''
-  const coachList=eligible.map(c=>({id:c.id,name:`${c.name} · ${c.kind}${c.linked?'':'（未绑会员）'}`}))
+  const coachList=eligible.map(c=>({id:c.id,name:h.staff?`${c.name} · ${c.kind}${c.linked?'':'（未绑会员）'}`:c.name}))
   return choice('coachId','授课教练',coachList,id)+
     (!eligible.length?note('暂无可用教练，请联系管理员完善教练档案。'):'')+
     courseChoice(h,id,initial.course)
+}
+const trainingSlots=plan=>plan.slots??(plan.slot?[plan.slot]:[])
+function dateControls(initial,esc){
+  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10)
+  const date=initial.date??(today<'2026-07-01'?'2026-07-01':today>'2026-12-31'?'2026-12-31':today)
+  const endDate=initial.endDate??initial.days?.at(-1)??date
+  const frequency=initial.frequency??(initial.weeks>1?'weekly':'daily')
+  return `<div class="tr-line tr-when">
+      <h3>训练安排</h3>
+      <select name="frequency" aria-label="重复方式" hidden>
+        ${option('daily','每天',frequency)}${option('weekly','每周',frequency)}
+      </select>
+      <span class="tr-chip" data-count aria-live="polite"></span>
+    </div>
+    <div class="tr-dates">
+      ${field('开始日期',`<input required type="date" name="date" min="2026-07-01" max="2026-12-31" value="${esc(date)}">`)}
+      ${field('结束日期',`<input required type="date" name="endDate" min="2026-07-01" max="2026-12-31" value="${esc(endDate)}">`)}
+      ${field('每场课时',`<input name="hours" type="number" min="0.5" max="24" step="0.5" value="${esc(initial.hours??2)}" required>`)}
+    </div>
+    <div class="tr-times">训练时间 <output data-times aria-label="已选训练时段"></output></div>`
+}
+function coachSuggestion(initial,esc){
+  return `<fieldset class="tr-suggestion">
+    <legend>建议培训教练 <small>选填</small></legend>
+    <div>
+      ${field('教练姓名',`<input name="suggestedCoachName" maxlength="60" placeholder="填写姓名" value="${esc(initial.suggestedCoachName??'')}">`)}
+      ${field('所在单位',`<input name="suggestedCoachUnit" maxlength="80" placeholder="填写单位名称" value="${esc(initial.suggestedCoachUnit??'')}">`)}
+    </div>
+    <small>仅供管理员审批时参考，不会自动指定授课教练。</small>
+  </fieldset>`
 }
 function schedule(h){
   const {esc,clubs,ui,staff,draft}=h
@@ -234,16 +178,12 @@ function schedule(h){
         ${leading(title,source('演示数据'))}
         ${field('训练名称',`<input name="title" maxlength="60" required placeholder="例如 周二常规排练" value="${esc(initial.title??'')}">`)}
         ${h.staff?choice('clubId','俱乐部',clubs,initial.clubId||ui.club||'C21'):`<input type="hidden" name="clubId" value="${esc(h.ctx.data.managedClubId)}"><p>申请俱乐部　<strong>${h.club(h.ctx.data.managedClubId)}</strong></p>`}
-        ${staff?adminTeaching(h,initial):activityChoice(h,initial)}
+        ${staff?coachChoice(h,initial):activityChoice(h,initial)}
+        <label class="tr-check tr-trial"><input type="checkbox" name="allowTrial" ${initial.allowTrial===false?'':'checked'}>允许其他俱乐部会员报名体验</label>
+        ${staff?'':coachSuggestion(initial,esc)}
       </section>
       <section class="tr-block tr-time">
-        <h3>训练安排</h3>
-        <div class="tr-dates">
-          ${field('首场日期',`<input required type="date" name="date" min="2026-07-01" max="2026-12-31" value="${esc(initial.date??'2026-12-22')}">`)}
-          ${field('连续周数',`<input name="weeks" type="number" min="1" max="12" value="${esc(initial.weeks??1)}" required>`)}
-          ${field('每场课时',`<input name="hours" type="number" min="0.5" max="24" step="0.5" value="${esc(initial.hours??2)}" required>`)}
-        </div>
-        <p class="tr-sub">每周一场，连续排课沿用同一场馆和时段。</p>
+        ${dateControls(initial,esc)}
         <div class="tr-full" data-booking></div>
       </section>
       ${staff?`<section class="tr-block tr-fees">
@@ -267,10 +207,16 @@ function requests(h){
   const title=staff?`待审批 ${pending} 单`:`我的申请 · ${requests.length} 单`
   const item=r=>{
     const costs=Object.entries(feeLabels).map(([field,label])=>label+' '+(r[field]==null?'未填':`¥${money(r[field])}`))
-    const cancelled=h.cancelled.filter(t=>t.requestId===r.id).map(t=>t.date).sort()
-    const state=r.status!=='已通过'?source(r.status):cancelled.length===r.weeks?source('已通过 · 全部取消'):
-      badge(cancelled.length?`已通过 · 保留 ${r.weeks-cancelled.length} 场`:'已通过 · 已发布')
+    const cancelled=h.cancelled.filter(t=>t.requestId===r.id).map(t=>t.date+' '+t.slot).sort()
+    const slots=trainingSlots(r)
+    const count=r.days.length*slots.length
+    const last=r.endDate||r.days.at(-1)
+    const period=r.date===last?r.date:r.date+' 至 '+last
+    const repeat=r.frequency==='daily'?'每天':'每周'+'日一二三四五六'[new Date(r.date).getUTCDay()]
+    const state=r.status!=='已通过'?source(r.status):cancelled.length===count?source('已通过 · 全部取消'):
+      badge(cancelled.length?`已通过 · 保留 ${count-cancelled.length} 场`:'已通过 · 已发布')
     const applicant=h.ctx.roles[r.applicant]?.name||r.applicant
+    const suggestion=[r.suggestedCoachName,r.suggestedCoachUnit&&`所在单位 ${r.suggestedCoachUnit}`].filter(Boolean).join(' · ')
     const note=r.note?`<p class="tr-opinion">${r.status==='已退回'?'退回原因':'审批意见'}　${esc(r.note)}</p>`:''
     const controls=staff&&r.status==='待审批'?`<div class="tr-decision">
       <input name="note" maxlength="500" aria-label="审批意见" placeholder="审批意见，退回时必填">
@@ -279,15 +225,17 @@ function requests(h){
     return `<article class="tr-box tr-request" data-request="${r.id}" data-version="${r.version}">
       ${leading(esc(r.title),state)}
       <p>${club(r.clubId)} · ${arrangement(h,r)}</p>
-      <p class="tr-date">${esc(r.date)}　${esc(r.slot)}　${esc(r.location)}</p>
-      <p>${r.weeks} 场 · 每场 ${r.hours} 课时${r.weeks>1?' · 每周一次，末场 '+esc(r.days.at(-1)):''}</p>
+      ${suggestion?`<p class="tr-suggestion-info"><b>建议培训教练</b> ${esc(suggestion)}</p>`:''}
+      <p class="tr-date">${esc(period)}　${esc(slots.join('、'))}　${esc(r.location)}</p>
+      <p>${count} 场 · 每场 ${r.hours} 课时${r.date!==last?' · '+repeat:''}${last!==r.days.at(-1)?' · 末场 '+esc(r.days.at(-1)):''}</p>
+      <p>申请时的报名范围 · ${r.allowTrial===false?'仅本队会员':'本队会员及其他俱乐部体验会员'}</p>
       ${cancelled.length?`<p class="tr-cancelled-info">已取消 · ${esc(cancelled.join('、'))}</p>`:''}
       ${staff&&Object.keys(feeLabels).some(k=>r[k]!=null)?`<p class="tr-request-fees">${costs.join('　')}</p>`:''}
       <small>#${r.id}　${esc(applicant)} 申请于 ${esc(r.submittedAt)}</small>
       ${note}${controls}
     </article>`
   }
-  return leading(title,select)+
+  return leading(title,staff?select:'')+
     (rows.length?`<div class="tr-requests">${rows.map(item).join('')}</div>`:empty(ui.club?'此俱乐部暂无训练申请':'暂未提交训练申请'))
 }
 function actionButtons(h,t){
@@ -296,36 +244,40 @@ function actionButtons(h,t){
   if(h.staff)return ''
   if(t.signs.some(r=>r.type==='member'&&r.person===h.personId))return badge('已签到')
   if(!h.manager&&!t.registered)return ''
-  return next('checkin',h.manager?'训练签到':'会员签到',`data-id="${t.id}"`,'tr-main')
+  return next('checkin','训练签到',`data-id="${t.id}"`,'tr-main')
+}
+function proofAction(h,t){
+  if(t.coachProof)return proofButton(t.id)
+  if(h.staff||(t.completed&&!t.teacher))return ''
+  const label=finishLabel(t,h.ui.tab==='list'?'<wbr>':'')
+  return next(t.completed?'attachProof':'complete',label,`data-id="${t.id}"`,t.completed?'tr-accent':'tr-main')
 }
 function proofPanel(h,t){
   const proof=t.coachProof
   const {esc,staff}=h
+  const button=proofAction(h,t)
   if(proof){
     const by=h.ctx.data.people.find(p=>p.id===proof.by)?.name
     return `<div class="tr-proof tr-proof-saved">
       <div><b>教练签到凭证 · ${esc(proof.name)}</b>
         <p>负责人${by?' '+esc(by):''} 提交于 ${esc(proof.at)}</p></div>
-      ${proofButton(t.id)}
+      ${button}
     </div>`
   }
   if(!t.coachId&&!t.teachingUnit){
     if(t.completed||staff)return ''
     return `<div class="tr-proof"><div><b>自主训练</b><p>结束后将停止签到，无需上传教练凭证。</p></div>
-      ${next('complete','结束训练',`data-id="${t.id}"`,'tr-main')}</div>`
+      ${button}</div>`
   }
-  let hint=t.teachingUnit?'请填写实际到场的教练姓名并上传打卡照片。单位授课不计入个人月结。':'由负责人核对教练姓名并上传打卡照片。'
-  if(t.completed)hint='历史场次尚未上传。补传不改变课时和费用。'
+  let hint=t.teachingUnit?'请填写实际到场的教练姓名并上传打卡照片。':'由负责人核对教练姓名并上传打卡照片。'
+  if(t.completed)hint='本场尚未上传打卡照片，补传不改变已记录的课时。'
   else if(staff)hint='等待负责人提交教练姓名和打卡照片。'
-  const button=staff?'':t.completed?
-    next('attachProof','补传教练凭证',`data-id="${t.id}"`,'tr-accent'):
-    next('complete','结束训练并提交凭证',`data-id="${t.id}"`,'tr-main')
   return `<div class="tr-proof"><div><b>教练签到凭证</b><p>${hint}</p></div>${button}</div>`
 }
 const canCancel=(role,t)=>role===lead&&t&&!t.completed&&!t.teacher&&!t.coachProof
 function cancelButton(h,t){
   return canCancel(h.role,t)?
-    next('cancel','取消当天训练',`data-id="${t.id}"`,'tr-cancel'):''
+    next('cancel',h.ui.tab==='list'?'取消<wbr>本场训练':'取消本场训练',`data-id="${t.id}"`,'tr-cancel'):''
 }
 function cancelledCard(h,t){
   const info=h.manager?(t.notified?'已发送取消通知':'原场次未通知会员'):'本场训练已取消，无需前往。'
@@ -337,21 +289,20 @@ function cancelledCard(h,t){
 }
 function sessionCard(h,t){
   if(t.cancelledAt)return cancelledCard(h,t)
-  const {esc,club,manager,money}=h
-  const costs=canEditCost(h.role,t)
-  return `<section class="tr-box tr-session" data-session-id="${t.id}">
+  const {esc,club,manager,money,staff}=h
+  const overview=h.role===lead
+  const detail=next('detail',staff?'签到与成本':'场次详情',`data-id="${t.id}"`,staff?'':'tr-link')
+  return `<section class="tr-box tr-session${overview?' tr-overview':''}" data-session-id="${t.id}">
     <div class="tr-session-info">
-      ${leading(esc(t.title),t.completed?badge('已完成'):t.notified?source('已通知'):source('待通知'))}
+      ${leading(esc(t.title),t.completed?badge('已完成'):t.outsideClub?source('跨队体验'):t.notified?source('已通知'):source('待通知'))}
       <p class="tr-date">${esc(t.slot)} · ${t.hours} 课时 · ${esc(t.location)}</p>
       <p>${club(t.clubId)} · ${arrangement(h,t)}</p>
-      ${manager?`<p>到场签到 ${t.attendances} 人${costs?'　成本 '+(t.cost==null?'未填':'¥'+money(t.cost)):''}</p>`:''}
+      ${manager?`<p>${overview?'已报名 '+t.signupCount+' 人　':''}到场签到 ${t.attendances} 人${staff?'　成本 '+(t.cost==null?'未填':'¥'+money(t.cost)):detail}</p>`:''}
     </div>
-    ${manager?proofPanel(h,t):''}
-    <div class="tr-actions">
-      ${cancelButton(h,t)}
-      ${rosterButton(t,'training')}${manager?'':trainingSignup(t)}
-      ${manager?next('detail',costs?'签到与成本':'签到与凭证',`data-id="${t.id}"`):''}
-      ${actionButtons(h,t)}
+    ${staff?proofPanel(h,t):''}
+    <div class="tr-actions${overview?' tr-quick':''}">
+      ${rosterButton(t,'training',overview)}${staff?detail:overview?'':trainingSignup(t)+detail}
+      ${actionButtons(h,t)}${overview?cancelButton(h,t)+proofAction(h,t):''}
     </div>
   </section>`
 }
@@ -386,6 +337,7 @@ function list(h){
 }
 function sessionDetail(h){
   const {sessions,ui,esc,staff,person,money,club}=h
+  if(h.role===member)return `<div class="yl tr-member-view">${trainingDetail(h.ctx,ui.id)}</div>`
   const t=sessions.find(r=>r.id===ui.id)
   if(!t){
     const cancelled=h.cancelled.find(r=>r.id===ui.id)
@@ -395,10 +347,15 @@ function sessionDetail(h){
   const name=id=>esc(people.get(id)||id)
   const signed=new Set(t.signs.filter(r=>r.type==='member').map(r=>r.person))
   const eligible=t.roster.filter(id=>!signed.has(id)&&(t.id!==1||id===member))
-  const canEdit=canEditCost(h.role,t)
-  return leading(esc(t.title),t.completed?badge('已完成'):`<div class="tr-actions">${cancelButton(h,t)}${actionButtons(h,t)}</div>`)+
+  const roster=rosterButton(t,'training')
+  const coach=staff&&byCoach(h,t.coachId)?next('person','教练档案',`data-person="${esc(t.coachId)}"`):''
+  const metrics=[['到场签到',t.attendances]]
+  if(h.role===lead)metrics.unshift(['已报名',t.signupCount])
+  if(t.coachId)metrics.push(['教练签到课时',t.teacher?t.hours:'未签到'])
+  if(staff)metrics.push(['成本（元）',money(t.cost)])
+  return leading(esc(t.title),`<div class="tr-actions">${coach}${roster}${t.completed?badge('已完成'):actionButtons(h,t)+cancelButton(h,t)}</div>`)+
     note(`${t.date} ${esc(t.slot)} · ${esc(t.location)} · ${club(t.clubId)} · ${arrangement(h,t)}　${t.notified?'已发送模拟站内通知':t.completed?'未发送通知':'待通知'}`)+
-    stats([['到场签到',t.attendances],...(t.coachId?[['教练签到课时',t.teacher?t.hours:'未签到']]:[]),...(canEdit?[['成本（元）',money(t.cost)]]:[])])+
+    stats(metrics)+
     proofPanel(h,t)+
     leading('签到明细')+
     grid(['身份','人员','签到时间','来源'],t.signs.map(r=>[r.type==='teacher'?'教练':r.byRole===lead?'负责人':'会员',
@@ -411,7 +368,7 @@ function sessionDetail(h){
         ${next('record','补录会员签到',`data-id="${t.id}"`)}
       </div>
     </div>`:'')+
-    (canEdit?leading('本场成本')+note('三项填齐后计入统计，无费用请填 0。指导费单列，确认月结不会重复计入训练成本。')+
+    (staff?leading('本场成本')+note('三项填齐后计入训练成本，无费用请填 0。指导费仅供统计，活动预算内的课时费随活动结算。')+
     `<form class="tr-form" data-form="cost">
       ${costs(t)}
       <div class="tr-full tr-actions">
@@ -421,29 +378,67 @@ function sessionDetail(h){
     </form>`:'')
 }
 function trainingStats(h){
-  const {ui,official,history,rows,club,money}=h
-  const dataset=[...history,...(official?[]:rows)].filter(r=>(!ui.month||Number(ui.month)===r.month)&&(!ui.club||r.club_id===ui.club))
-  const heading=leading('按月与俱乐部汇总',monthFilters(h))
-  if(!dataset.length)return heading+empty('此范围尚未填报训练数据')
-  const all=totals(dataset)
-  const lines=new Map()
-  const showCost=t=>money(t.cost)+(t.cost!=null&&t.missing?'（部分）':'')
-  for(const r of dataset){
-    const key=`${r.month}-${r.club_id}`
-    if(!lines.has(key))lines.set(key,[])
-    lines.get(key).push(r)
+  const {ui,official,club,money,esc,clubs,sessions}=h
+  const monthRows=trainingRecords(h,{official,month:ui.month})
+  const rows=ui.club?trainingRecords(h,{official,month:ui.month,club:ui.club}):monthRows
+  const all=totals(rows)
+  const cost=t=>t.cost==null?'未填':money(t.cost)+(t.missing?'（部分）':'')
+  const scope=ui.club?club(ui.club):'全部俱乐部'
+  const period=ui.month?ui.month+' 月':'全年'
+  const metrics=[['训练次数',digits(all.sessions)],['课时',digits(all.hours)],['参训人次',digits(all.attendances)],
+    ['去重人数',digits(all.people)],['已填成本（元）',cost(all)]]
+  const teamRow=(id,name,records)=>{
+    const t=totals(records)
+    return `<button type="button" data-tr="statsClub" data-club="${esc(id)}" aria-pressed="${ui.club===id}">
+      <span>${id?`<small>${esc(id)}</small>`:''}${esc(name)}</span><span>${digits(t.sessions)}</span><span>${digits(t.hours)}</span><span>${digits(t.attendances)}</span>
+    </button>`
   }
-  return heading+stats([['训练次数',all.sessions],['课时',all.hours],['参训人次',digits(all.attendances)],['去重人数',digits(all.people)],['已填成本（元）',money(all.cost)]])+
-    note(`上半年台账只提供人次，缺名单时不推算去重人数。下半年按已完成场次的到场签到去重。${all.missing?`当前有 ${all.missing} 条记录成本未填齐。`:'成本已填齐。'}`)+
-    grid(['月份','俱乐部','次数','课时','参训人次','去重人数','成本（元）','来源'],[...lines.values()].sort((a,b)=>a[0].month-b[0].month).map(group=>{
-      const t=totals(group),first=group[0]
-      return [first.month+' 月',club(first.club_id),t.sessions,t.hours,t.attendances,digits(t.people),showCost(t),
-        first.source_row?`训练次数统计 · 第 ${first.source_row} 行`:source('演示数据')]
-    }))
+  const teams=teamRow('','全部俱乐部',monthRows)+clubs.map(c=>teamRow(c.id,c.name,monthRows.filter(r=>r.club_id===c.id))).join('')
+  const byId=new Map(sessions.map(t=>[t.id,t]))
+  const recordLink=r=>{
+    if(r.source_row!=null)return `<span class="ts-source">台账 · 第 ${esc(r.source_row)} 行</span>`
+    const t=byId.get(r.sessionId)
+    if(!t)return source('演示数据')
+    return `<div class="ts-session">${source('演示数据')}<strong>${esc(t.title)}</strong>
+      <small>${esc(t.date)} · ${esc(t.slot)}</small>${next('detail','场次详情 ›',`data-id="${t.id}"`,'tr-link')}</div>`
+  }
+  // Keep one total per club and month, with a link for every completed session.
+  const groups=new Map()
+  for(const r of rows){
+    const key=`${r.month}-${r.club_id}`
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(r)
+  }
+  const lines=[...groups.values()].sort(([a],[b])=>a.month-b.month||a.club_id.localeCompare(b.club_id)).map(group=>{
+    const t=totals(group),r=group[0]
+    return [next('statsMonth',r.month+' 月',`data-month="${r.month}"`,'tr-link'),
+      `<div class="ts-record"><b>${club(r.club_id)}</b>${group.map(recordLink).join('')}</div>`,
+      digits(t.sessions),digits(t.hours),digits(t.attendances),digits(t.people),cost(t)]
+  })
+  const description=official?'仅展示 1–6 月台账。':'1–6 月取自台账，7–12 月仅统计已完成场次。'
+  return `<div class="ts-heading">
+      <div><h3>${scope} · ${period}</h3>${source(official?'仅台账':'含演示数据')}</div>
+      <div>${monthFilters(h)}${next('resetStats','重置')}</div>
+    </div>
+    <dl class="ts-metrics" data-stats-summary>${metrics.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <p class="ts-note">${description}${all.people==null?'缺少签到名单，无法统计去重人数。':''}${all.missing?`${all.missing} 条明细未填成本，不按 0 元计算。`:''}</p>
+    <div class="ts-columns">
+      <section class="ts-clubs">
+        <h3>全部俱乐部 <small>${clubs.length} 家 · ${period}</small></h3>
+        <div class="ts-team-list">
+          <div class="ts-labels"><span>俱乐部</span><span>次数</span><span>课时</span><span>人次</span></div>
+          ${teams}
+        </div>
+      </section>
+      <section class="ts-detail">
+        <h3>${scope} <small>${period} · 训练明细</small></h3>
+        ${lines.length?grid(['月份','俱乐部与来源','次数','课时','参训人次','去重人数','成本（元）'],lines):empty(`${scope} · ${period} 暂无训练数据`)}
+      </section>
+    </div>`
 }
 
-const pages={people:profiles,certs:certificates,history:teaching,assessment,pay:bills,list,stats:trainingStats,schedule,apply:schedule,requests,
-  person:detail,detail:sessionDetail,editing:editProfile,upload}
+const pages={list,stats:trainingStats,schedule,apply:schedule,requests,
+  person:detail,detail:sessionDetail,editing:editProfile}
 function toMoney(value){
   if(value==null||value==='')return null
   if(!/^\d+(?:\.\d{1,2})?$/.test(value))throw Error('请填写非负金额，最多保留两位小数')
@@ -453,36 +448,47 @@ function toMoney(value){
 function amounts(fields) {
   return Object.fromEntries(Object.keys(feeLabels).map(k=>[k,toMoney(fields[k])]))
 }
-async function sampleImage(file){
-  if(!file||file.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('请选择 8 MB 以内的虚构图片样本')
-  const bitmap=await createImageBitmap(file)
-  const canvas=document.createElement('canvas')
-  const factor=Math.min(1,1200/Math.max(bitmap.width,bitmap.height))
-  canvas.width=bitmap.width*factor
-  canvas.height=bitmap.height*factor
-  const g=canvas.getContext('2d')
-  g.fillStyle='#fff'
-  g.fillRect(0,0,canvas.width,canvas.height)
-  g.drawImage(bitmap,0,0,canvas.width,canvas.height)
-  bitmap.close()
-  const image=canvas.toDataURL('image/jpeg',.77)
-  if(image.length>900000)throw Error('压缩后仍过大，请选择更小的演示样本')
-  return image
+function formValues(form){
+  const fields=new FormData(form)
+  const values=Object.fromEntries(fields)
+  if(form.matches('.tr-plan'))values.slots=fields.getAll('slots')
+  if(form.elements.allowTrial)values.allowTrial=form.elements.allowTrial.checked
+  return values
 }
-export function openTraining(ctx,section,focusSession){
+export function trainingMenu({role,official},section){
+  if(!Object.hasOwn(sections,section))return null
+  if(role===lead){
+    if(section==='sessions')return {title:'训练排期',initial:'list',choices:[]}
+    return {title:'训练申请',initial:'apply',choices:['apply','requests']}
+  }
+  if(role!==admin)return {title:'我的训练',initial:'list',choices:['list']}
+  const choices=official?['stats']:['list','stats','requests','schedule']
+  return {title:sections[section],initial:section==='trainingReview'&&!official?'requests':choices[0],choices}
+}
+export function openTraining(ctx,section,options){
+  const menu=trainingMenu(ctx,section)
+  if(menu)openPanel(ctx,{section,...menu},options)
+}
+export function openCoachProfile(ctx,person){
+  if(ctx.role!==admin)throw Error('仅管理员可维护教练档案')
+  if(ctx.official&&!person)throw Error('请切回「含演示数据」后新增教练')
+  if(person&&!byCoach(view(ctx,{}),person))throw Error('未找到教练档案，请刷新后重试')
+  openPanel(ctx,{title:person?'教练档案':'新增教练',initial:ctx.official?'person':'editing',choices:[],person})
+}
+function openPanel(ctx,{section,choices,initial,title,person=null},{session,request,statsClub,statsMonth,statsUrl}={}){
+  const focusSession=Number(session),focusRequest=Number(request)
   const staff=ctx.role===admin
   const manager=staff||ctx.role===lead
-  const coachLibrary=section==='coaches'&&staff
   const readOnly=ctx.official
-  const choices=coachLibrary?(readOnly?['people','certs','history']:['people','certs','history','assessment','pay']):
-    readOnly?['stats']:staff?['list','stats','requests','schedule']:manager?['apply','requests','list']:['list']
-  const initial=readOnly?choices[0]:section==='sessions'?'list':
-    section==='trainingReview'&&staff?'requests':choices[0]
-  const ui={tab:initial,person:null,month:'',day:'',club:'',id:null,requestId:null}
+  const leadSchedule=ctx.role===lead&&section==='sessions'
+  const showRequest=section==='trainingApply'&&Number.isSafeInteger(focusRequest)&&choices.includes('requests')
+  const showStats=staff&&section==='sessions'&&(statsMonth!==undefined||statsClub!==undefined)
+  const month=Number(statsMonth)
+  const ui={tab:showRequest?'requests':showStats?'stats':initial,person,
+    month:showStats&&Number.isInteger(month)&&month>=1&&month<=12?String(month):'',
+    day:'',club:showStats&&ctx.data.clubs.some(c=>c.id===statsClub)?statsClub:'',id:null,requestId:null}
   const dialog=document.createElement('dialog')
-  dialog.className='tr-panel'
-  const title=staff?sections[section]:manager?(section==='sessions'?'训练场次':'训练申请'):'我的训练'
-  dialog.setAttribute('aria-label',title)
+  dialog.className=section?'tr-panel':'tr-panel tr-coach-profile'
   document.body.append(dialog)
   bindRoster(dialog,{...ctx,refresh:async()=>{
     ctx.data=await ctx.fresh()
@@ -490,27 +496,51 @@ export function openTraining(ctx,section,focusSession){
     await ctx.refresh()
   }})
   const q=selector=>dialog.querySelector(selector)
-  let busy=false,redirecting=false
+  let busy=false,refreshOnClose=!!section
   const stack=[]
+  function updateStatsUrl(closing=false){
+    if(!statsUrl)return
+    if(closing)statsUrl.searchParams.delete('panel')
+    for(const key of ['month','club']){
+      if(closing||!ui[key])statsUrl.searchParams.delete(key)
+      else statsUrl.searchParams.set(key,ui[key])
+    }
+    history.replaceState(history.state,'',statsUrl)
+  }
+  function selectStats(filters){
+    Object.assign(ui,filters,{scroll:0})
+    show()
+  }
   function show(message='',draft=null){
     const h=view(ctx,ui)
     h.draft=draft
     const wide=section==='trainingReview'||section==='trainingApply'||(section==='sessions'&&manager)||ui.tab==='apply'||ui.tab==='schedule'
     dialog.classList.toggle('tr-application',wide)
+    dialog.classList.toggle('tr-statistics',ui.tab==='stats')
+    const teamScroll=q('.ts-team-list')?.scrollTop
     const tabTitle=t=>t==='requests'?(staff?'训练审批':'我的申请'):tabs[t]
-    dialog.innerHTML=`<div class="tr-head">${wide?next('close',staff?'‹ 返回年度看板':'‹ 返回工作台','','tr-return'):''}<div><small>2026 年 · ${readOnly?'仅台账':'本机演示'}</small><h2>${title}</h2></div>
-      <div>${next('refresh','刷新')}${wide?'':next('close','×','aria-label="关闭"','tr-x')}</div></div>
-      <nav>${stack.length?next('back','‹ 返回')+`<b>${tabs[ui.tab]}</b>`:
-        choices.map(t=>next('tab',tabTitle(t),`data-tab="${t}"`,t===ui.tab?'tr-active':'')).join('')}</nav>
+    const navigation=stack.length&&!leadSchedule?next('back','‹ 返回')+`<b>${tabs[ui.tab]}</b>`:
+      choices.map(t=>next('tab',tabTitle(t),`data-tab="${t}"`,t===ui.tab?'tr-active':'')).join('')
+    const inSession=leadSchedule&&ui.tab==='detail'
+    const pageTitle=inSession?tabs.detail:title
+    const back=inSession?next('back','‹ 返回排期','','tr-return'):next('close',staff?'‹ 返回年度看板':'‹ 返回工作台','','tr-return')
+    dialog.setAttribute('aria-label',pageTitle)
+    dialog.innerHTML=`<div class="tr-head">${wide?back:''}<div><small>2026 年 · ${readOnly?'仅台账':'本机演示'}</small><h2>${pageTitle}</h2></div>
+      <div>${ui.tab==='editing'?'':next('refresh','刷新')}${wide?'':next('close','×','aria-label="关闭"','tr-x')}</div></div>
+      ${navigation?`<nav>${navigation}</nav>`:''}
       <div class="tr-result" role="status" ${message?'':'hidden'}>${ctx.esc(message)}</div>
       <div class="tr-body">${pages[ui.tab](h)}
-        ${readOnly?note('仅台账模式下只显示导入记录。管理演示数据请切回「含演示数据」。'):''}
-        <p hidden class="tr-empty" data-empty>没有匹配的记录</p>
+        ${readOnly&&ui.tab!=='stats'?note('仅台账模式下只显示导入记录。管理演示数据请切回「含演示数据」。'):''}
       </div>`
     bindBooking(h)
-    if(ui.query&&q('[data-tr-search]')){
-      q('[data-tr-search]').value=ui.query
-      filter(ui.query)
+    if(ui.tab==='stats'){
+      updateStatsUrl()
+      const list=q('.ts-team-list'),selected=q('.ts-team-list [aria-pressed=true]')
+      if(list&&selected){
+        list.scrollTop=teamScroll||0
+        const top=selected.offsetTop-list.firstElementChild.offsetHeight
+        if(top<list.scrollTop||selected.offsetTop+selected.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=top
+      }
     }
     if(ui.scroll)q('.tr-body').scrollTop=ui.scroll
   }
@@ -519,11 +549,10 @@ export function openTraining(ctx,section,focusSession){
     if(!form)return
     const initial=h.draft||h.requests.find(r=>r.id===ui.requestId)||{}
     if(!h.staff)form.addEventListener('input',({target})=>{
-      if(target.name==='eventId')q('[data-teaching]').innerHTML=linkedTeaching(h,target.value)
-      if(target.name==='useCoach'&&q('[data-linked-course]'))q('[data-linked-course]').hidden=target.value!=='true'
+      if(target.name==='teachingMode')q('[data-instructor]').innerHTML=teachingFields(h,target.value)
     })
     if(h.draft&&h.staff)for(const key of Object.keys(feeLabels))form.elements.namedItem(key).value=initial[key]
-    mountBooking(form,ctx,{venueId:initial.venueId||'',slot:initial.slot||''})
+    mountBooking(form,ctx,{venueId:initial.venueId,slots:trainingSlots(initial)})
   }
   async function refreshPage(){
     const form=q('.tr-plan')
@@ -537,36 +566,26 @@ export function openTraining(ctx,section,focusSession){
         return
       }
       ui.scroll=q('.tr-body').scrollTop
-      show('场次已刷新，已保留填写内容',Object.fromEntries(new FormData(form)))
+      show('场次已刷新，已保留填写内容',formValues(form))
       return
     }
-    if(!choices.includes(ui.tab)){
+    if(!leadSchedule&&!choices.includes(ui.tab)){
       stack.length=0
-      Object.assign(ui,{tab:initial,requestId:null,query:'',scroll:0})
+      Object.assign(ui,{tab:initial,requestId:null,scroll:0})
     }
     show('已刷新')
-  }
-  function filter(value){
-    ui.query=value
-    let matches=0
-    for(const row of dialog.querySelectorAll('[data-tr-row]')){
-      const selected=row.textContent.toLowerCase().includes(value.trim().toLowerCase())
-      row.hidden=!selected
-      if(selected)matches++
-    }
-    q('[data-empty]').hidden=matches>0
   }
   function go(tab,params={},nested=true){
     if(nested)stack.push({...ui,scroll:q('.tr-body').scrollTop})
     else stack.length=0
-    Object.assign(ui,{tab,person:null,requestId:null,query:'',scroll:0},params)
+    Object.assign(ui,{tab,person:null,requestId:null,scroll:0},params)
     show()
   }
-  function message(text){
+  function message(text,error=true){
     const box=q('.tr-result')
     box.textContent=text
     box.hidden=false
-    box.classList.add('tr-error')
+    box.classList.toggle('tr-error',error)
   }
   async function task(run){
     if(busy)return
@@ -584,42 +603,21 @@ export function openTraining(ctx,section,focusSession){
     await fresh()
     if(navigate)navigate(result)
     else ui.scroll=q('.tr-body').scrollTop
-    show(notice)
+    show(typeof notice==='function'?notice(result):notice)
   }
   async function coachProof(action,sessionId){
     const h=view(ctx,ui)
     const t=h.sessions.find(r=>r.id===sessionId)
     if(!t||!manager)throw Error('未找到本场训练，请刷新')
     if(action==='viewProof')return viewCoachProof(ctx,{kind:'training',id:t.id,title:t.title})
-    if(ctx.role!==lead)throw Error('请由负责人完成本场训练')
-    const attach=action==='attachProof'
-    async function finish(coachProof){
-      await ctx.act('training.'+action,{sessionId,...(coachProof?{coachProof}:{})})
-      // 已提交成功，读取失败时不引导重复提交。保留详情内尚未保存的费用。
-      const costForm=q('[data-form=cost]')
-      const costs=costForm&&new FormData(costForm)
-      try{await fresh()}catch{
-        message('提交成功。暂时无法获取最新记录，请刷新查看。')
-        return
-      }
-      ui.scroll=q('.tr-body').scrollTop
-      show(attach?'凭证已补传，原课时与费用保持不变':t.coachId?'训练已完成，计入教练授课 '+t.hours+' 课时':
-        t.teachingUnit?'训练已完成，已保存单位授课凭证':'训练已完成')
-      if(costs)for(const [key,value] of costs)q('[data-form=cost]').elements.namedItem(key).value=value
-    }
-    if(!t.coachId&&!t.teachingUnit){
-      if(attach||t.completed)throw Error('请确认场次状态')
-      if(window.confirm(`确认结束「${t.title}」？\n${t.date} ${t.slot}，已签到 ${t.attendances} 人。结束后将停止签到。`))await finish()
+    const notice=await finishTraining(ctx,t)
+    if(!notice)return
+    try{await fresh()}catch{
+      message('提交成功。暂时无法获取最新记录，请刷新查看。')
       return
     }
-    const expectedName=t.coachName||byCoach(h,t.coachId)?.name
-    if(t.coachId&&!expectedName)throw Error('未找到排课教练，请刷新后核对场次')
-    await requestCoachProof(ctx,{
-      title:t.title,when:[t.date+' '+t.slot,t.teachingUnit].filter(Boolean).join(' · '),
-      ...(t.coachId?{expectedName}:{}),
-      submitLabel:attach?'补传教练凭证':'结束训练并提交凭证',
-      onSubmit:finish
-    })
+    ui.scroll=q('.tr-body').scrollTop
+    show(notice)
   }
   async function cancelSession(sessionId){
     const t=ctx.data.trainingHub.sessions.find(item=>item.id===sessionId)
@@ -650,23 +648,24 @@ export function openTraining(ctx,section,focusSession){
   if(ctx.role===member)document.addEventListener('yl-revision',syncMemberList)
   dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault()})
   dialog.addEventListener('close',()=>{
+    updateStatsUrl(true)
     document.removeEventListener('yl-revision',syncMemberList)
     dialog.remove()
-    if(!redirecting)ctx.refresh().catch(e=>ctx.toast(e.message))
+    if(refreshOnClose)ctx.refresh().catch(e=>ctx.toast(e.message))
   })
   dialog.addEventListener('input',e=>{
     if(e.target.name&&e.target.closest('.tr-plan'))q('.tr-result').hidden=true
-    if(e.target.matches('[data-tr-search]'))filter(e.target.value)
   })
   dialog.addEventListener('change',e=>{
     const input=e.target
     if(input.matches('[data-filter-month],[data-filter-club],[data-filter-day]')){
-      ui[input.hasAttribute('data-filter-day')?'day':input.hasAttribute('data-filter-month')?'month':'club']=input.value
+      const key=input.hasAttribute('data-filter-day')?'day':input.hasAttribute('data-filter-month')?'month':'club'
+      ui[key]=input.value
       ui.scroll=0
       show()
+      q(`[data-filter-${key}]`)?.focus({preventScroll:true})
     }
     if(input.name==='coachId')q('[data-choice=course]').outerHTML=courseChoice(view(ctx,ui),input.value)
-    if(input.name==='kind')q('[data-targets]').hidden=input.value==='外聘'
   })
   dialog.addEventListener('click',async e=>{
     if(busy)return
@@ -675,39 +674,24 @@ export function openTraining(ctx,section,focusSession){
       if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()
       return
     }
-    const button=e.target.closest('[data-tr]')
+    const button=e.target.closest('[data-tr]')||e.target.closest('[data-do="checkin"]')
     if(!button)return
-    const {tr,person,period,ids,tab}=button.dataset
-    const sessionId=Number(button.dataset.id)
+    const {tr=button.dataset.do,person,tab}=button.dataset
+    const sessionId=Number(button.dataset.id??button.dataset.session)
     switch(tr){
       case 'close':dialog.close();break
       case 'refresh':task(refreshPage);break
+      case 'resetStats':selectStats({club:'',month:''});break
+      case 'statsClub':selectStats({club:button.dataset.club});break
+      case 'statsMonth':selectStats({month:button.dataset.month});break
       case 'allDays':ui.day='';ui.scroll=0;show();break
       case 'cancel':task(()=>cancelSession(sessionId));break
       case 'back':Object.assign(ui,stack.pop());show();break
       case 'tab':if(tab!==ui.tab||!q('.tr-plan'))go(tab,{},false);break
-      case 'new':go('editing');break
       case 'editing':case 'person':go(tr,{person});break
       case 'detail':go('detail',{id:sessionId});break
-      case 'upload':go('upload',{person:ui.person});break
       case 'use':go('schedule',{person});break
       case 'estimate':q('[name=instructionFee]').value=Number(button.dataset.fee)/100;break
-      case 'image':task(async()=>{
-        const {image}=await ctx.act('viewCertificate',{id:Number(button.dataset.image)})
-        const viewer=document.createElement('dialog')
-        viewer.className='tr-viewer'
-        const file=document.createElement('img')
-        file.src=image
-        file.alt='虚构演示证书'
-        const close=document.createElement('button')
-        close.className='tr-btn'
-        close.textContent='关闭预览'
-        close.addEventListener('click',()=>viewer.close())
-        viewer.addEventListener('close',()=>viewer.remove())
-        viewer.append(file,close)
-        document.body.append(viewer)
-        viewer.showModal()
-      });break
       case 'approve':case 'reject':case 'resubmit':{
         const card=button.closest('[data-request]')
         const requestId=Number(card.dataset.request),version=Number(card.dataset.version)
@@ -723,7 +707,20 @@ export function openTraining(ctx,section,focusSession){
         break
       case 'checkin':
         if(ctx.role!==member&&ctx.role!==lead)break
-        redirecting=true
+        if(leadSchedule){
+          // Keep the current day and position while the sign-in dialog is open.
+          task(()=>ctx.openAttendance('training',sessionId,{
+            ...ctx,
+            refresh:async()=>{
+              ui.scroll=q('.tr-body').scrollTop
+              await fresh()
+              show()
+            },
+            toast:text=>message(text,false)
+          }))
+          break
+        }
+        refreshOnClose=false
         dialog.close()
         try{await ctx.openAttendance('training',sessionId)}
         catch(e){ctx.toast(e.message)}
@@ -734,25 +731,19 @@ export function openTraining(ctx,section,focusSession){
       case 'record':
         task(()=>save('training.record',{sessionId,type:'member',person:q('[data-roster]').value},'已登记管理员模拟补录'))
         break
-      case 'confirm':
-        if(button.dataset.checked!=='true'){
-          button.dataset.checked='true'
-          button.textContent='确认锁定本月核算单'
-        }else task(()=>save('training.confirm',{person,period,lineIds:ids},'本月核算单已确认，未触发支付'))
-        break
     }
   })
   dialog.addEventListener('submit',e=>{
     e.preventDefault()
     const form=e.target
-    const values=Object.fromEntries(new FormData(form))
+    const values=formValues(form)
     if(form.matches('.tr-plan')){
       if(!staff&&values.eventId&&!approvedEvents(ctx).some(event=>String(event.id)===values.eventId)){
         message('请重新选择对应活动或日常活动。')
         q('[data-choice=eventId]').scrollIntoView({block:'center'})
         return
       }
-      if(staff&&(!values.clubId||!values.coachId||!values.course)){
+      if((staff||values.teachingMode==='coach')&&(!values.clubId||!values.coachId||!values.course)){
         message('请选择俱乐部、教练和可教课程。')
         q('.tr-basics').scrollIntoView({block:'center'})
         return
@@ -767,37 +758,37 @@ export function openTraining(ctx,section,focusSession){
     const number=v=>v==null||v===''?null:Number(v)
     task(async()=>{
       switch(form.dataset.form){
-        case 'profile':
-          await save('training.profile',{...values,id:ui.person,rate:toMoney(values.rate),
-            courses:values.courses.split(/[、，,]/).map(s=>s.trim()).filter(Boolean),
-            targetSessions:number(values.targetSessions),targetHours:number(values.targetHours)},
-          '教练档案已保存',result=>{
-            if(stack.at(-1)?.tab==='person')stack.pop()
-            Object.assign(ui,{tab:'person',person:result.id,scroll:0})
-          })
+        case 'profile':{
+          if(!staff||readOnly)return
+          const payload={...values,id:ui.person,rate:toMoney(values.rate),
+            courses:values.courses.split(/[、，,]/).map(s=>s.trim()).filter(Boolean)}
+          if(section){
+            await save('training.profile',payload,'教练档案已保存',()=>Object.assign(ui,stack.pop()))
+          }else{
+            await ctx.act('training.profile',payload)
+            refreshOnClose=true
+            dialog.close()
+          }
           break
-        case 'certificate':
-          await save('training.certificate',{id:ui.person,name:values.name,issued:values.issued,issuer:values.issuer,
-            image:await sampleImage(values.photo)},'虚构证书样本已保存',()=>Object.assign(ui,stack.pop()))
-          break
+        }
         case 'cost':await save('training.cost',{sessionId:ui.id,...amounts(values)},'本场费用已保存');break
         case 'apply':{
           const existing=ctx.data.trainingHub.requests.find(r=>r.id===ui.requestId)
-          const {title,clubId,eventId,venueId,slot,date,course}=values
-          const useCoach=values.useCoach==='true'
-          await save('training.apply',{title,clubId,eventId,useCoach,...(useCoach&&course?{course}:{}),
-            venueId,slot,date,hours:number(values.hours),weeks:number(values.weeks),
+          const {title,clubId,eventId,venueId,slots,date,endDate,frequency,coachId,course,teachingUnit}=values
+          await save('training.apply',{title,clubId,eventId,coachId,course,teachingUnit,
+            suggestedCoachName:values.suggestedCoachName,suggestedCoachUnit:values.suggestedCoachUnit,
+            venueId,slots,date,endDate,frequency,hours:number(values.hours),allowTrial:values.allowTrial,
             requestId:ui.requestId,version:existing?.version},'训练申请已提交，等待管理员审批',()=>{
               stack.length=0
-              Object.assign(ui,{tab:'requests',club:'',month:'',requestId:null,scroll:0,query:''})
+              Object.assign(ui,{tab:'requests',club:'',month:'',requestId:null,scroll:0})
             })
           break
         }
         case 'schedule':
-          await save('training.schedule',{...values,...amounts(values),hours:number(values.hours),weeks:number(values.weeks),notify:!!values.notify},
-            `已保存 ${values.weeks} 场训练${values.notify?'，并发送模拟站内通知':''}`,()=>{
-              if(!coachLibrary)stack.length=0
-              Object.assign(ui,{tab:'list',club:values.clubId,month:'',scroll:0,query:''})
+          await save('training.schedule',{...values,...amounts(values),hours:number(values.hours),notify:!!values.notify},
+            ({ids})=>`已保存 ${ids.length} 场训练${values.notify?'，并发送模拟站内通知':''}`,()=>{
+              stack.length=0
+              Object.assign(ui,{tab:'list',club:values.clubId,month:'',scroll:0})
             })
           break
       }
@@ -805,8 +796,9 @@ export function openTraining(ctx,section,focusSession){
   })
   show()
   dialog.showModal()
-  if(!manager&&Number.isSafeInteger(focusSession)){
-    const target=q(`[data-session-id="${focusSession}"]`)
+  if(leadSchedule&&Number.isSafeInteger(focusSession))go('detail',{id:focusSession})
+  if(showRequest||(!manager&&Number.isSafeInteger(focusSession))){
+    const target=q(showRequest?`.tr-request[data-request="${focusRequest}"]`:`[data-session-id="${focusSession}"]`)
     if(target){
       target.tabIndex=-1
       target.focus({preventScroll:true})

@@ -1,4 +1,5 @@
 'use strict'
+const {ACTIVITY_LEVELS,OUTREACH}=require('./public/activity-types.js')
 // Only these labels may populate the form. The club and booking status never come from the document.
 const headings={
   name:'活动名称|活动主题|赛事名称|比赛名称|项目名称|主题',
@@ -7,6 +8,7 @@ const headings={
   location:'活动地点|比赛地点|活动地址|集合地点|活动场地|活动场所|地点',
   deadline:'报名截止时间|报名截止日期|报名截止|截止报名时间',
   activityType:'活动类型|参与方式',level:'活动级别|比赛级别|活动等级',
+  serviceUnit:'服务单位',lecturers:'授课或交流人员|授课人员|交流人员',teachingHours:'授课课时',
   organizer:'主办单位|主办组织|主办方|主办',implementer:'承办单位|实施单位|开展单位|承办方|承办',
   handler:'经办人|联系人|活动负责人',purpose:'活动目的|举办目的|活动宗旨|活动意义',
   attendees:'参加人员|参与人员|参与团队|参加团队|参演团队|参与团体|参与队伍|参赛队伍|参赛人员|活动对象|参加对象|参与对象',
@@ -298,7 +300,8 @@ function noticePlan(parts,clubName,fields,warnings){
   if(!parts.budget)warnings.push('通知没有列出本队预算，请按实际需要填写费用明细。')
 }
 
-const limits={name:100,organizer:160,implementer:160,handler:40,purpose:600,location:160,attendees:1200,plan:6000}
+const limits={name:100,organizer:160,implementer:160,handler:40,purpose:600,location:160,attendees:1200,plan:6000,
+  serviceUnit:160,lecturers:1200}
 function parseNotice(text,clubName,aliases=[]){
   const parts=sections(text)
   const intro=clean(parts.intro)
@@ -317,12 +320,22 @@ function parseNotice(text,clubName,aliases=[]){
   const purpose=preamble.slice(0,1200).match(/为(?:了|保障|纪念|推动|丰富|促进|进一步|深入|不断|加强|提高|贯彻|增强|展示|展现|活跃|激发|弘扬|传承).{2,550}?(?=,(?:经研究,)?[^,。]{0,30}(?:拟|决定|将)(?:于|组织|开展|举办)|。|$)/)
   if(!fields.purpose&&purpose)fields.purpose=chinese(purpose[0])+'。'
   const activity=clean(parts.activityType||'')||subject
-  if(/参与|参加/.test(activity))fields.activityType='参与'
+  if(/对外(?:授课|交流)/.test(activity||fields.name||'')){
+    fields.activityType=OUTREACH
+    if(parts.serviceUnit)fields.serviceUnit=organization(parts.serviceUnit)
+    if(parts.lecturers)fields.lecturers=chinese(parts.lecturers.replace(/\n+/g,'、'))
+    if(parts.teachingHours){
+      const hours=clean(parts.teachingHours).match(/^(\d+(?:\.\d+)?)(?:个?课时)?$/)
+      if(hours&&Number(hours[1])<=1000000)fields.teachingHours=Number(hours[1])
+      else warnings.push('授课课时未能识别，请手动核实。')
+    }
+  }else if(/参与|参加/.test(activity))fields.activityType='参与'
   else if(/协办/.test(activity))fields.activityType='协办'
   else if(/组织|举办|开展|主办/.test(activity))fields.activityType='组织'
   else if(parts.activityType==='其他')fields.activityType='其他'
-  const level=clean(parts.level||'').match(/^(国家级|省级|苏州市级|张家港市级|市级|村级|公司级|其他)/)
-  if(level)fields.level=level[1]
+  const level=clean(parts.level||'')
+  const matchedLevel=ACTIVITY_LEVELS.find(item=>level.startsWith(item))
+  if(matchedLevel)fields.level=matchedLevel
   if(parts.plan)fields.plan=parts.plan.trim()
   timing(parts,fields,warnings)
   participation(parts,teams,fields,warnings)
@@ -330,7 +343,7 @@ function parseNotice(text,clubName,aliases=[]){
     const inferred=[]
     // The issuer is organizing an event but the club is an applicant.
     if(!parts.activityType&&fields.organizer&&!teams.some(t=>fields.organizer.includes(t))&&
-        (parts.delivery||parts.eligibility)&&!['参与','协办'].includes(fields.activityType)){
+        (parts.delivery||parts.eligibility)&&!['参与','协办',OUTREACH].includes(fields.activityType)){
       fields.activityType='参与'
       inferred.push('参与')
     }

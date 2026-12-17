@@ -1,4 +1,5 @@
 import {nameOf} from './leisure.js'
+import {eventStatus,awaitingSettlement} from './leader-schedule.js'
 
 export async function identity(ctx,{content,d,say}){
   const {act,role,personId=role,roles,data,esc}=ctx
@@ -8,15 +9,18 @@ export async function identity(ctx,{content,d,say}){
   if(session)try{logged=await act('local.status',{session})}catch{sessionStorage.removeItem(storage)}
   const notices=[]
   for(const t of data.trainingHub.sessions){
-    if(!t.notified||role!=='M001'||!t.roster.includes(personId))continue
+    if(!t.notified||role!=='M001'||(!t.roster.includes(personId)&&!t.registered))continue
     const signed=t.signs.some(r=>r.person===personId&&r.type==='member')
     notices.push(t.date+' · '+t.title+' · '+t.time+' · '+(t.completed?'已完成':signed?'已签到':'已通知'))
   }
-  const events=role==='M001'?[...data.events,...(data.showcase||[])]:data.events
+  const events=[...data.events,...(data.showcase||[])]
+  if(role==='M004'){
+    for(const e of data.archives)if(e.settlementStatus==='待结算')notices.push(e.name+' · 待结算')
+  }
   for(const e of events){
     if(role==='M001'&&e.status==='报名中')notices.push(e.name+' · '+(e.checkedIn?'已签到':e.signups.find(p=>p.id===personId)?.status||'开放报名'))
-    if(role==='M002')notices.push(e.name+' · '+e.status)
-    if(role==='M004'&&['待审批','结算待审'].includes(e.status))notices.push(e.name+' · '+e.status)
+    if(role==='M002')notices.push(e.name+' · '+eventStatus(e))
+    if(role==='M004'&&(e.status==='待审批'||awaitingSettlement(e)))notices.push(e.name+' · '+(awaitingSettlement(e)?'待结算':'待审批'))
   }
   function draw(){
     content.innerHTML=`<p class="yx-tip">仅本机联调 · 不请求飞书或微信，不读取真实账号，不向外发送消息。演示角色可自由切换。</p>

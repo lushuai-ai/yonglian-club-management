@@ -51,6 +51,10 @@ test('首场和新排课按各会员出勤，重建旧库索引不重复也不�
   const checkin={role,action:'checkin',sessionId:1}
   assert.throws(()=>training.act(s,{...checkin,personId:role},other),{status:403})
   assert.throws(()=>sign(outside,'training',1),{status:403})
+  const signup=(id,demoMember)=>perform(s,{role,action:'roster.signup',kind:'training',id,demoMember})
+  signup(1,other)
+  assert.throws(()=>training.act(s,checkin),/报名/)
+  assert.throws(()=>sign(role,'training',1),/报名/)
   assert.equal(sign(other,'training',1,{location}).record.person,other)
   assert.equal(sign(other,'training',1).duplicate,true)
   assert.equal(s.training().member,false)
@@ -58,6 +62,7 @@ test('首场和新排课按各会员出勤，重建旧库索引不重复也不�
   assert.equal(info(role).counts.training,0)
   assert.equal(info(other).counts.training,1)
   assert.equal(training.info(s).trainingHub.sessions[0].attendances,1)
+  signup(1,role)
   assert.equal(sign(role,'training',1).duplicate,false)
   assert.equal(s.training().member,true)
   training.init(s)
@@ -69,6 +74,8 @@ test('首场和新排课按各会员出勤，重建旧库索引不重复也不�
   const {ids:[id]}=training.act(s,{role:'M004',action:'training.schedule',title:'基础训练',
     course:'合唱排练',coachId:'M003',hours:2,venueId:'V01',slot:'18:00–19:30',
     date:'2026-12-20',clubId:'C21',notify:true})
+  assert.throws(()=>sign(other,'training',id),/报名/)
+  signup(id,other)
   assert.equal(sign(other,'training',id).record.person,other)
   assert.equal(info(other).counts.training,2)
   assert.equal(info(role).counts.training,1)

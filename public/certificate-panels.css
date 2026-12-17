@@ -1,0 +1,38 @@
+.cpt-panel,.cpt-entry{scroll-margin-block:90px}
+#member-certificates{margin-top:16px;padding:16px;background:white;border:1px solid var(--edge);border-radius:18px}
+.cpt-heading,.cpt-heading h2,.cpt-name,.cpt-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.cpt-heading{justify-content:space-between}
+.cpt-heading svg{color:var(--orange)}
+.yl .cpt-panel .yl-btn{min-height:40px;font-size:14px}
+.yl .cpt-panel .yl-btn:hover{background:#ffe1ce}
+.yl .cpt-heading+.yl-note{margin-top:4px}
+.cpt-heading+.cpt-entry{margin-top:12px}
+.cpt-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 0}
+.cpt-heading+.cpt-entry,.cpt-entry+.cpt-entry{border-top:1px solid var(--edge)}
+#member-certificates .cpt-entry:last-child{padding-bottom:0}
+.cpt-entry .yl-note{margin-top:3px}
+.cpt-actions{gap:10px;justify-content:flex-end}
+.cpt-actions .yl-note{margin-top:0}
+.yl .cpt-actions .yl-link{min-height:40px;min-width:40px;justify-content:center;font-size:14px;font-weight:600}
+.yl .cpt-actions [data-certificate-action=delete]{color:#ae3030}
+.yl .cpt-actions .yl-link:hover{text-decoration:underline}
+#club-certificates .mc-title{margin-top:22px;flex-wrap:wrap}
+#club-certificates .mc-title .yl-note{margin-left:auto}
+#club-certificates .mc-soft-empty span{display:inline-block}
+#club-certificates .mc-sheet{padding:0 18px}
+#club-certificates .cpt-entry{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 90px;gap:18px}
+.cpt-holder b{font-size:15px}
+@media(max-width:700px){
+  #club-certificates .cpt-entry,.cpt-entry{grid-template-columns:minmax(0,1fr);gap:7px}
+  .cpt-holder{display:flex;gap:2px 10px;align-items:baseline;flex-wrap:wrap}
+  .cpt-holder .yl-note{margin-top:0}
+  .cpt-actions{justify-content:flex-start}
+  .cpt-actions>:first-child{margin-right:auto}
+}
+@media(max-width:430px){
+  #member-certificates{padding:13px}
+  #club-certificates .mc-sheet{padding-inline:13px}
+  .yl .cpt-heading h2{font-size:16px}
+  .yl .cpt-panel .yl-btn{padding-inline:10px}
+  #club-certificates .mc-title h2{font-size:17px;gap:6px}
+}

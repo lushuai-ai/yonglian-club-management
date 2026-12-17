@@ -1,5 +1,6 @@
 'use strict'
 const { C, year }=require('./store')
+const {OUTREACH}=require('./public/activity-types.js')
 
 function init(s){
   s.db.exec(`CREATE TABLE IF NOT EXISTS event_files (
@@ -23,6 +24,18 @@ function count(value,label){
   check(Number.isSafeInteger(value)&&value>=0&&value<=1000000,label+'应为非负整数，最多 100 万')
   return value
 }
+function outreachFields(input,activityType){
+  if(activityType!==OUTREACH)return {}
+  const hours=input.teachingHours
+  const teachingHours=hours==null||hours===''?null:hours
+  check(teachingHours===null||Number.isFinite(teachingHours)&&teachingHours>=0&&teachingHours<=1000000,
+    '授课课时应为 0 至 100 万之间的数字，可填小数')
+  return {
+    serviceUnit:text(input.serviceUnit,'服务单位',160),
+    lecturers:text(input.lecturers,'授课或交流人员',1200),
+    teachingHours
+  }
+}
 function validDate(date){
   const t=Date.parse(date)
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date.startsWith(year+'-') &&
@@ -39,6 +52,7 @@ function applyForm(s,input,order){
     ['handler','经办人',40],['location','活动地点',160],['attendees','参加人员',1200],
     ['startTime','开始时间',5],['endDate','结束日期',10],['endTime','结束时间',5],['deadline','报名截止',16]
   ]) order[key]=text(input[key],label,limit)
+  Object.assign(order,outreachFields(input,order.activityType))
   order.plannedPerformers=count(input.plannedPerformers,'计划演员人数')
   order.plannedParticipants=count(input.plannedParticipants,'计划参与人数')
   check(order.plannedPerformers==null || order.plannedParticipants==null ||
@@ -60,8 +74,9 @@ function actualTotal(input,order){
   const vals=input.actuals ?? (n===1?[input.actual]:null)
   check(Array.isArray(vals) && vals.length===n && n>0,'请按批复科目逐项填写实付金额')
   let total=0
-  for(const value of vals){
+  for(const [i,value] of vals.entries()){
     check(Number.isSafeInteger(value)&&value>=0 && value<=9999999999,'请填写实际支付金额，最多保留两位小数')
+    check(!order.lines[i].covered||value===0,'外部承担项目的本队实付金额应为零')
     total+=value
   }
   check(total<=9999999999,'实付合计超过支持范围')
@@ -91,8 +106,8 @@ function jpeg(value){
   check(false,error)
 }
 
-// Must run inside the same transaction as save(order). A returned bill retains its pictures
-// unless the next settlement explicitly omits them from a replacement list.
+// Keep files on legacy orders unless the administrator replaces the attachment list.
+// These writes and the settlement must share a single transaction.
 function saveFiles(s,order,items){
   if(items===undefined) return
   check(Array.isArray(items)&&items.length<=4,'结算凭证与现场照片合计最多 4 张')
@@ -117,12 +132,13 @@ function saveFiles(s,order,items){
 function applySettlement(s,input,order){
   order.actual=actualTotal(input,order)
   order.lines.forEach((l,i)=>{l.actual=input.actuals?.[i]??order.actual})
-  order.performers=count(input.performers,'实际演员人数')
-  order.participants=count(input.participants,'实际参与人数')
+  const {performers=order.performers,participants=order.participants,award=order.award,recap=order.recap}=input
+  order.performers=count(performers,'实际演员人数')
+  order.participants=count(participants,'实际参与人数')
   check(order.performers==null || order.participants==null || order.performers<=order.participants,
     '实际演员人数不能超过参与人数')
-  order.award=text(input.award,'获奖情况',300)
-  order.recap=text(input.recap,'活动复盘',1000)
+  order.award=text(award,'获奖情况',300)
+  order.recap=text(recap,'活动复盘',1000)
   saveFiles(s,order,input.attachments)
 }
 
@@ -133,4 +149,4 @@ function attachment(s,input){
   check(file,'未找到本单附件',404)
   return {image:prefix+Buffer.from(file.image).toString('base64')}
 }
-module.exports={init,applyForm,actualTotal,applySettlement,attachment,jpeg}
+module.exports={init,applyForm,outreachFields,actualTotal,applySettlement,attachment,jpeg}

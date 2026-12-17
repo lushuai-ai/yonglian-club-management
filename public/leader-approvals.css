@@ -1,0 +1,38 @@
+.la-tools,.la-tools [data-go=joinReview],.la-heading,.la-info{display:flex;align-items:center}
+.la-tools{gap:14px}
+.la-tools [data-go=joinReview]{background:#fff;border:1px solid var(--edge);border-radius:11px;min-height:36px;padding:0 10px;font-weight:600;gap:3px}
+.la-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.la-heading{gap:9px;margin:14px 0 12px}
+.la-heading h2{font-size:17px}
+.yl .la-card{padding:19px 20px 12px}
+.la-card h3{font-size:17px}
+.la-card .la-info{gap:7px;color:var(--mute);font-size:13px;margin-top:5px}
+.la-card .la-info+.la-info{min-height:25px}
+.la-card .yl-row+.la-info{margin-top:12px}
+.la-info strong{color:var(--accent);font-size:16px}
+.la-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;margin:18px 0 14px;padding:0}
+.la-steps li{position:relative;text-align:center;font-size:13px;font-weight:650;color:var(--mute)}
+.la-steps .done{color:#087757}
+.la-steps .current{color:var(--accent)}
+.la-steps .returned{color:#b52b21}
+.la-steps li:before{content:"";display:block;width:10px;height:10px;border-radius:50%;margin:0 auto 9px;background:currentColor;box-shadow:0 0 0 4px #e3f6ef}
+.la-steps .current:before{box-shadow:0 0 0 4px #ffe4d6}
+.la-steps .returned:before{box-shadow:0 0 0 4px #ffe7e4}
+.la-steps .later:before{background:#d3d8df;box-shadow:none}
+.la-steps li+li:after{content:"";position:absolute;right:calc(50% + 12px);top:4px;width:calc(100% - 24px);height:2px;background:#e8e9ed}
+.la-steps .done+.done:after{background:#a5dfce}
+.la-steps small{display:block;color:var(--mute);font-size:12px;font-weight:400;line-height:1.5;margin-top:2px}
+.la-card .la-opinion{margin:12px 0;padding:9px 12px;border-radius:9px;background:#fff6ef;color:#994224;font-size:13px;white-space:pre-wrap}
+.la-card .la-opinion.accepted{background:#eff9f5;color:#12664d}
+.la-card .la-opinion.rejected{background:#fff2f1;color:#ac3028}
+.la-card footer{border-top:1px solid var(--edge);padding-top:9px}
+.la-card .yl-link{flex-shrink:0;font-weight:650}
+@media(max-width:840px){
+  .la-grid{grid-template-columns:minmax(0,1fr);gap:0}
+}
+@media(max-width:460px){
+  .yl .la-card{padding:15px 12px 10px}
+  .la-steps li{font-size:12px}
+  .la-steps small{font-size:11px}
+  .la-tools{gap:8px}
+}

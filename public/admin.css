@@ -243,20 +243,6 @@ body.admin:has(.yd-full[open]){overflow:hidden}
 .yd-decision{border-radius:15px;background:#fffbf6;border:1px solid #f6e1cf;padding:20px;margin-top:15px;position:sticky;top:90px}
 .yd-decision p{color:var(--yd-text);margin:10px 0 18px}
 .yd-decision label{display:block;font-weight:550}
-.yd-teaching{min-width:0;margin:0 0 16px;padding:0;border:0}
-.yd-teaching legend{padding:0;font-weight:550}
-.yd-teaching-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
-.yd-teaching label,.yd-teaching [name=teachingUnit]{border-radius:9px;background:white;border:1px solid #dadfe3;padding:9px 4px;cursor:pointer}
-.yd-teaching label:has(:checked){color:var(--yd-burn);border-color:var(--yd-orange);background:var(--yd-peach)}
-.yd-teaching-mode label{position:relative;text-align:center}
-.yd-teaching-mode input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
-.yd-teaching-mode label:has(:focus-visible){outline:2px solid var(--yd-ink);outline-offset:1px}
-.yd-teaching-coaches,.yd-teaching [name=teachingUnit]{display:none;margin-bottom:8px}
-.yd-teaching:has([value=coach]:checked) .yd-teaching-coaches{display:grid;gap:6px;max-height:165px;overflow:auto}
-.yd-teaching-coaches label{display:flex;align-items:center;gap:8px;padding:8px;overflow-wrap:anywhere}
-.yd-teaching-coaches input{flex:none;margin:0;accent-color:var(--yd-orange)}
-.yd-teaching:has([value=unit]:checked) [name=teachingUnit]{display:block;cursor:text;width:100%;padding:10px;font:inherit}
-.yd-teaching small{display:block;color:var(--yd-text);font-size:var(--yd-small);font-weight:400}
 .yd-content textarea{font:inherit;line-height:1.6;resize:vertical;outline:none;width:100%;display:block;background:#fff;color:var(--yd-ink);padding:12px;font-weight:400;border:1px solid #dadfe3;border-radius:10px;margin:7px 0}
 .yd-actions{display:flex;gap:12px;margin-top:17px;align-items:center}
 .yd-actions button{flex:1}

@@ -23,13 +23,17 @@ async function request(url,options){
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('yl-demo'):null
 async function act(action,payload={}){
   const result=await request(action==='notice.parse'?'/api/notice':'/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action,role,demoMember})})
-  if(['notice.parse','roster.view'].includes(action))return result
+  if(['notice.parse','publicity.preview','roster.view','honor.view','certificate.view'].includes(action))return result
   if(!/^(local\.|model\.)/.test(action)&&!['summary','plan','viewCertificate','coachProof.view','coach.ask','leisure.image','leisure.view','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
   return result
 }
 let pending=false
 function reconcile(){
-  if(!pending || !roles || document.querySelector('dialog[open],details[open]:not(.mc-roster,.mc-point-log,.mc-mark-log),.yl-main textarea:not(.ac-form textarea,.cj-review textarea),.yl-main input[name="date"],.yl-main input:focus,.yl-main select:focus,:is(.yr-board,.ca-board) :is(input,select):focus'))return
+  if(pending&&current?.preserveLedger?.()){
+    refresh().catch(e=>toast(e.message))
+    return
+  }
+  if(!pending || !roles || document.querySelector('dialog[open],details[open]:not(.mc-point-log,.mc-mark-log,.mc-extra),.yl-main textarea:not(.ac-form textarea,.cj-review textarea),.yl-main input[name="date"],.yl-main input:focus,.yl-main select:focus,:is(.yr-board,.ca-board) :is(input,select):focus'))return
   pending=false
   refresh().catch(e=>toast(e.message))
 }
@@ -43,6 +47,9 @@ async function checkForUpdates(){
   checking=true
   try{
     const {revision:latest}=await request('/api/revision')
+    // A scheduled start or finish changes the leader's lists without a database write.
+    const boundary=root.querySelector('[data-schedule-change]')?.dataset.scheduleChange
+    if(boundary&&Date.now()>=Number(boundary))pending=true
     if(current.data.revision!==latest){
       pending=true
       document.dispatchEvent(new CustomEvent('yl-revision',{detail:latest}))
@@ -117,7 +124,7 @@ dialog.addEventListener('click',async e=>{
   if(b.user)location.assign('/?role='+b.user)
   if('reload' in b)location.reload()
   if('dismiss' in b)dialog.close()
-  if('reset' in b)dialog.innerHTML='<h2>恢复初始样本？</h2><p>这会清空本机演示中新增的业务记录，包括 AI 教练个人资料、俱乐部资料修改、入会申请、试导入会籍、合同、场地预约、动态、训练、月结、证书和图片。原始台账保持不变。其他窗口请刷新。</p><div class="sw-footer"><button data-dismiss>取消</button><button class="sw-danger" data-confirm>确认恢复</button></div>'
+  if('reset' in b)dialog.innerHTML='<h2>恢复初始样本？</h2><p>这会清空本机演示中新增的业务记录，包括 AI 教练个人资料、俱乐部资料修改、入会申请、试导入会籍、供应商报价、场地预约、动态、训练、课时核对记录、证书和图片。原始台账保持不变。其他窗口请刷新。</p><div class="sw-footer"><button data-dismiss>取消</button><button class="sw-danger" data-confirm>确认恢复</button></div>'
   if('confirm' in b){
     try{button.disabled=true;await act('reset',{confirm:'RESET'});location.reload()}
     catch(err){dialog.close();toast(err.message)}
@@ -141,12 +148,12 @@ async function editClubProfile(clubId){
   const [editor,data]=await Promise.all([import('./club-profile-editor.js'),fresh()])
   return editor.openClubProfile({...current,data},clubId)
 }
-async function openAttendance(kind,id){
+async function openAttendance(kind,id,host=current){
   if(!['M001','M002'].includes(role))return
   try{
     const [form,data]=await Promise.all([import('./attendance.js'),fresh()])
-    form.openAttendance({...current,data},kind,id)
-  }catch(err){toast(err.message)}
+    form.openAttendance({...host,data},kind,id)
+  }catch(err){host.toast(err.message)}
 }
 document.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-module]')
@@ -157,10 +164,10 @@ document.addEventListener('click',async e=>{
   const ctx={...current,official:!!document.querySelector('[data-source=official][aria-pressed=true]')}
   btn.disabled=true
   try{
-    if(['coaches','sessions','trainingApply','trainingReview'].includes(section))await (await import('./training.js')).openTraining(ctx,section,Number(btn.dataset.session))
+    if(['sessions','trainingApply','trainingReview'].includes(section))await (await import('./training.js')).openTraining(ctx,section,btn.dataset)
     else if(section==='clubJoin'&&role==='M001')await (await import('./club-join.js')).openClubJoin(ctx)
     else if(section==='clubProfile')await editClubProfile(btn.dataset.id)
-    else if(section==='attendanceLog'&&['M002','M004'].includes(role))await (await import('./attendance-log.js')).openAttendanceLog(ctx)
+    else if(section==='attendanceLog'&&role==='M002')await (await import('./attendance-log.js')).openAttendanceLog(ctx,btn.dataset.year)
     else if(section==='excellence'&&role==='M004')await (await import('./excellence.js')).openExcellence(ctx)
     else if(section==='venues')await (await import('./venue.js')).openVenue(ctx)
     else if(['localVenues','feed'].includes(section))await (await import('./leisure.js')).openLeisure(ctx,section)
@@ -192,18 +199,27 @@ if(role==='M004')window.addEventListener('popstate',()=>{
 })
 refresh().then(()=>{
   const requested=params.get('panel')
-  const panel=role==='M002'&&requested==='localVenues'?'venues':requested
+  const panel=role==='M004'&&['coaches','contracts'].includes(requested)?'suppliers':
+    role==='M002'&&requested==='localVenues'?'venues':requested
   if(role==='M001'&&panel==='agenda')root.querySelector('[data-do=agenda]')?.click()
   if(role==='M001'&&panel==='training')root.querySelector('[data-do=recentTraining]')?.click()
+  if(role==='M004'&&['training','attendanceLog'].includes(panel)){
+    const statsUrl=new URL(location.href)
+    statsUrl.searchParams.set('panel','training')
+    return import('./training.js').then(({openTraining})=>openTraining({...current},'sessions',{
+      statsMonth:params.get('month')||'',statsClub:params.get('club')||'',statsUrl
+    }))
+  }
   if(panel==='attendance')return openAttendance()
   if(role==='M002'&&panel==='activityApply')root.querySelector('[data-do=create]')?.click()
   if(panel==='clubJoin'&&role==='M001')root.querySelector('[data-module=clubJoin]')?.click()
   if(panel==='clubProfile')return editClubProfile(params.get('club')||current.data.managedClubId).catch(err=>toast(err.message))
   if(venueModule(panel)&&!venueAccess)return toast('场地预约仅对俱乐部负责人开放')
   if(panel==='localVenues')return import('./leisure.js').then(m=>m.openLeisure(current,panel))
-  const modules=role==='M004'?['sessions','trainingReview','attendanceLog','coaches','contracts','model','venues','excellence']:['sessions',...(role==='M002'?['trainingApply','attendanceLog','venues']:[])]
+  const modules=role==='M004'?['sessions','trainingReview','suppliers','model','venues','excellence']:['sessions',...(role==='M002'?['trainingApply','attendanceLog','venues']:[])]
   if(modules.includes(panel))root.querySelector('[data-module="'+panel+'"]')?.click()
-  if(role==='M004'&&panel==='wallet')root.querySelector('[data-open=wallet]')?.click()
+  if(role==='M004'&&['wallet','review','settlement','calendar','media'].includes(panel))root.querySelector('[data-open="'+panel+'"]')?.click()
+  if(role==='M004'&&panel==='settlement'&&params.get('tab')==='fees')root.querySelector('.yd-drawer [data-filter="fees"]')?.click()
 }).catch(e=>{
   console.error(e)
   root.innerHTML='<div class="sw-cover">'+(roles?roleButton():'')+'<h1>永联文体俱乐部</h1><p>页面加载失败，请刷新重试</p><button id="retry">重新加载</button></div>'

@@ -141,6 +141,7 @@ test('模型漏掉一类时按可见排期补足，个性化签到依据只在�
   await save()
   await act('M002','notify')
   t.mock.timers.setTime(Date.parse('2026-12-17T14:00:00+08:00'))
+  await act('M001','roster.signup',{kind:'training',id:1})
   await act('M001','checkin',{sessionId:1})
   const requests=await mockProvider(t,act,[answer])
   const result=await ask({question:'推荐本队和跨队的活动'})

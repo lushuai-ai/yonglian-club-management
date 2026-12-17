@@ -17,7 +17,65 @@ function start(t){
   return {s,act,member,enroll,coach}
 }
 
-test('训练按场次报名、取消，会员签到自动列入，取消与重复报名不会改签到',t=>{
+test('本人维护报名电话，已报名训练、活动及候补同步，普通会员看不到他人电话',async t=>{
+  const {s,act,member,enroll,coach}=start(t)
+  const {id}=act('M002','submit',{name:'公开合唱排练',date:'2026-12-24',capacity:1,
+    lines:[{category:'保险费',amount:1000}]})
+  act('M004','review',{id,approve:true})
+  act('M002','notify')
+  member('signup',{id})
+  const guest={demoMember:'M026',trial:true}
+  member('signup',{id,...guest})
+  enroll('signup',guest)
+  const eventRows=()=>act('M002','roster.view',{kind:'event',id}).rows
+  const eventRow=()=>eventRows().find(r=>r.id==='M026')
+  assert.equal(eventRow().phone,'')
+  const save=phone=>member('member.phone',{phone,demoMember:'M026'})
+  save('(010) 0000-0001')
+  assert.equal(snapshot(s,'M001','M026').myPhone,'01000000001')
+  assert.equal(eventRow().status,'候补')
+  assert.equal(eventRow().phone,'01000000001')
+  assert.equal(coach('training',1).rows[0].phone,'01000000001')
+  for(const role of ['M002','M004']){
+    const rows=act(role,'roster.view',{kind:'training',id:1}).rows
+    assert.equal(rows[0].phone,'01000000001')
+    assert.equal(rows[0].outsideClub,true)
+    const item=snapshot(s,role).events.find(e=>e.id===id)
+    assert.equal(item.signups.find(r=>r.id==='M026').phone,'01000000001')
+    assert.equal(item.signups.find(r=>r.id==='M001').phone,'')
+  }
+  assert.doesNotMatch(JSON.stringify(snapshot(s,'M001')),/01000000001/)
+  assert.throws(()=>member('roster.view',{kind:'training',id:1}),{status:403})
+  const {signupTable}=await import('../public/session-roster.js')
+  const html=signupTable(String,eventRows(),{checkin:true})
+  assert.match(html,/姓名.*联系电话.*报名.*签到/s)
+  assert.match(html,/href="tel:01000000001"/)
+  assert.match(html,/未填写/)
+  save('+86 10 0000 0002')
+  assert.equal(eventRow().phone,'+861000000002')
+  save('')
+  assert.equal(eventRow().phone,'')
+  assert.equal(coach('training',1).rows[0].phone,'')
+})
+
+test('拒绝代填和无效电话，未报名的补录签到不提供电话',t=>{
+  const {s,act,member,coach}=start(t)
+  const phone='01000000001'
+  assert.throws(()=>member('member.phone',{phone,personId:'M005'}),{status:403})
+  assert.throws(()=>act('M002','member.phone',{phone}),{status:403})
+  for(const bad of [123,'123','-','01000000001<script>','1234567890123456']){
+    assert.throws(()=>member('member.phone',{phone:bad}),{status:400})
+  }
+  member('member.phone',{phone})
+  act('M002','notify')
+  act('M004','training.record',{sessionId:1,type:'member',person:'M001'})
+  assert.equal(coach('training',1).rows[0].phone,'')
+  assert.doesNotMatch(JSON.stringify(snapshot(s,'M002')),/01000000001/)
+  s.transaction(s.reset)
+  assert.equal(snapshot(s,'M001').myPhone,'')
+})
+
+test('训练按场次报名，未报名或已取消不能签到，签到后不可取消',t=>{
   const {s,act,member,enroll,coach}=start(t)
   assert.throws(()=>enroll('signup'),{status:409})
   assert.equal(coach('training',1).registered,0)
@@ -33,6 +91,10 @@ test('训练按场次报名、取消，会员签到自动列入，取消与重�
   assert.deepEqual(enroll('signup'),{registered:true,signupCount:1})
   assert.equal(enroll('signup').signupCount,1)
   assert.equal(enroll('cancel').signupCount,0)
+  assert.throws(()=>member('checkin',{sessionId:1}),/报名/)
+  assert.throws(()=>member('attendance.sign',{kind:'training',id:1}),/报名/)
+  assert.equal(coach('training',1).registered,0)
+  assert.equal(coach('training',1).attended,0)
   enroll('signup')
   enroll('signup',{demoMember:'M005'})
   assert.equal(coach('training',1).attended,0)
@@ -43,6 +105,8 @@ test('训练按场次报名、取消，会员签到自动列入，取消与重�
   assert.deepEqual(first.roster,['M001'])
   assert.ok(!JSON.stringify(first).includes('M005'))
   member('checkin',{sessionId:1})
+  assert.throws(()=>member('checkin',{sessionId:1,demoMember:'M020'}),/报名/)
+  enroll('signup',{demoMember:'M020'})
   member('checkin',{sessionId:1,demoMember:'M020'})
   assert.throws(()=>enroll('cancel'),{status:409})
   assert.throws(()=>enroll('cancel',{demoMember:'M020'}),{status:409})
@@ -62,18 +126,40 @@ test('训练按场次报名、取消，会员签到自动列入，取消与重�
   assert.equal(s.one('SELECT COUNT(*) n FROM training_registrations').n,0)
 })
 
-test('活动名单按本场教练和负责人授权，区分正式、候补和签到',t=>{
+test('管理员补录保留实际出勤，不计入报名或授权未报名会员自行签到',t=>{
+  const {s,act,member,enroll,coach}=start(t)
+  act('M002','notify')
+  act('M004','training.record',{sessionId:1,type:'member',person:'M001'})
+  const revision=s.revision()
+  assert.throws(()=>member('attendance.sign',{kind:'training',id:1}),/报名/)
+  assert.throws(()=>enroll('signup'),/补报名/)
+  assert.equal(s.revision(),revision)
+  const {training,attendance}=snapshot(s,'M001')
+  assert.equal(training.registered,false)
+  assert.equal(training.signupCount,0)
+  assert.equal(training.member,true)
+  assert.equal(attendance.counts.training,1)
+  assert.equal(enroll('signup',{demoMember:'M005'}).signupCount,1)
+  const info=coach('training',1)
+  assert.equal(info.registered,1)
+  assert.equal(info.attended,1)
+  assert.equal(info.rows.find(r=>r.id==='M001').status,'未报名')
+  assert.equal(info.rows.find(r=>r.id==='M005').status,'已报名')
+})
+
+test('活动名单仅本队负责人和管理员可查，区分正式、候补和签到',t=>{
   const {s,act,member,coach}=start(t)
   const {id}=act('M002','submit',{name:'合唱比赛',date:'2026-12-22',capacity:1,
     lines:[{category:'交通费',amount:5000}]})
   assert.throws(()=>coach('event',id),{status:403})
   assert.ok(!snapshot(s,'M001','M003').coachSessions.some(e=>e.kind==='event'&&e.id===id))
-  act('M004','review',{id,approve:true,coachId:'M003'})
+  act('M004','review',{id,approve:true})
   member('signup',{id})
   member('signup',{id,demoMember:'M005'})
   member('attendance.sign',{kind:'activity',id})
-  const info=coach('event',id)
-  assert.ok(snapshot(s,'M001','M003').coachSessions.some(e=>e.kind==='event'&&e.id===id))
+  const info=act('M004','roster.view',{kind:'event',id})
+  assert.throws(()=>coach('event',id),{status:403})
+  assert.ok(!snapshot(s,'M001','M003').coachSessions.some(e=>e.kind==='event'))
   assert.deepEqual([info.registered,info.waiting,info.attended],[1,1,1])
   assert.equal(info.rows[0].name,'张三')
   assert.equal(info.rows[1].status,'候补')
@@ -84,10 +170,63 @@ test('活动名单按本场教练和负责人授权，区分正式、候补和�
   assert.equal(act('M004','roster.view',{kind:'event',id:'TRY-TENNIS'}).registered,7)
 })
 
+test('活动名单按当天会籍识别既有报名，体验课与详情页使用相同标记',async t=>{
+  const {s,act,coach}=start(t)
+  const id='TRY-12'
+  const info=act('M002','roster.view',{kind:'event',id})
+  assert.equal(info.title,'合唱体验公开课')
+  assert.equal(info.outsideCount,10)
+  assert.deepEqual(info.rows.filter(r=>!r.outsideClub).map(r=>r.id),['M005'])
+  const visitor=info.rows.find(r=>r.id==='M008')
+  assert.equal(visitor.trial,false)
+  assert.equal(visitor.outsideClub,true)
+  assert.throws(()=>coach('event',id),{status:403})
+  assert.deepEqual(act('M004','roster.view',{kind:'event',id}),info)
+  const {sampleDetail}=await import('../public/member.js')
+  for(const role of ['M002','M004']){
+    const data=snapshot(s,role)
+    assert.equal(data.sample.signups.filter(r=>r.outsideClub).length,info.outsideCount)
+    const html=sampleDetail({data,esc:String},data.sample)
+    assert.equal(html.match(/非本队会员/g).length,info.outsideCount)
+  }
+  assert.ok(snapshot(s,'M001').sample.signups.every(r=>!Object.hasOwn(r,'outsideClub')))
+})
+
+test('活动的外队标记覆盖候补及递补，入会后重新判断，保留报名和签到记录',t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-17T09:00:00+08:00'))
+  const {s,act,member}=start(t)
+  const {id}=act('M002','submit',{name:'合唱交流',date:'2026-12-25',capacity:1,allowTrial:true,
+    lines:[{category:'交通费',amount:5000}]})
+  act('M004','review',{id,approve:true})
+  const list=()=>act('M002','roster.view',{kind:'event',id})
+  const guest=(action,fields)=>member(action,{demoMember:'M026',...fields})
+  member('signup',{id})
+  guest('signup',{id,trial:true})
+  assert.deepEqual(list().rows.map(r=>[r.id,r.status,r.outsideClub]),[['M001','已报名',false],['M026','候补',true]])
+  assert.equal(list().outsideCount,1)
+  assert.equal(snapshot(s,'M002').events[0].signups[1].outsideClub,true)
+  assert.deepEqual(snapshot(s,'M001').events[0].signups[1],{status:'候补'})
+  guest('cancel',{id})
+  assert.equal(list().outsideCount,0)
+  guest('signup',{id,trial:true})
+  member('cancel',{id})
+  guest('attendance.sign',{kind:'activity',id})
+  assert.equal(list().outsideCount,1)
+  assert.equal(list().rows[0].status,'已报名')
+  const join=guest('clubJoin.apply',{clubId:'C21'})
+  act('M002','clubJoin.review',{clubId:'C21',id:join.id,approve:true})
+  const info=list()
+  assert.equal(info.outsideCount,0)
+  assert.equal(info.rows[0].trial,true)
+  assert.equal(info.rows[0].outsideClub,false)
+  assert.equal(info.rows[0].attended,true)
+  assert.equal(snapshot(s,'M004').events[0].signups[0].outsideClub,false)
+})
+
 test('跨俱乐部排课仅指派教练或对应管理身份可查看，各场次报名数据隔离',t=>{
   const {s,act,member,coach}=start(t)
   const {ids}=act('M004','training.schedule',{title:'联合排练',clubId:'C01',coachId:'M003',
-    date:'2026-12-21',hours:2,weeks:2,course:'合唱排练',notify:true,venueId:'V01',slot:'18:00–19:30'})
+    date:'2026-12-21',hours:2,weeks:2,course:'合唱排练',notify:true,allowTrial:false,venueId:'V01',slot:'18:00–19:30'})
   member('roster.signup',{kind:'training',id:ids[0]})
   assert.throws(()=>act('M002','roster.view',{kind:'training',id:ids[0]}),{status:403})
   assert.equal(coach('training',ids[0]).registered,1)
@@ -103,7 +242,7 @@ test('跨俱乐部排课仅指派教练或对应管理身份可查看，各场�
   const t1=sessions.find(t=>t.id===ids[0])
   const first=events.find(e=>e.id==='TRY-12')
   roster.attach(s,{role:'M001',personId:'M003',events,sessions})
-  assert.ok(t1.canViewRoster&&first.canViewRoster)
+  assert.ok(t1.canViewRoster&&!first.canViewRoster)
   assert.equal(t1.registered,false)
   assert.equal(t1.signupCount,1)
   assert.equal(sessions.find(t=>t.id===1).canViewRoster,true)
@@ -115,7 +254,7 @@ test('跨俱乐部排课仅指派教练或对应管理身份可查看，各场�
   assert.ok(!t1.canViewRoster&&first.canViewRoster)
 })
 
-test('后台将教练档案绑定到会员，指定的活动和训练可查，解除绑定后即时失去权限',t=>{
+test('绑定教练档案只授权指定训练，不授权遗留活动，解除绑定后即时失去权限',t=>{
   const {s,act,member,coach}=start(t)
   const profile={name:'示例教练',kind:'外聘',courses:['表演指导'],rate:5000,memberId:'M020'}
   assert.throws(()=>act('M002','training.profile',profile),{status:403})
@@ -129,9 +268,10 @@ test('后台将教练档案绑定到会员，指定的活动和训练可查，�
   const {id}=act('M002','submit',proposal)
   const view=(kind,id)=>member('roster.view',{demoMember:'M020',kind,id})
   assert.throws(()=>view('event',id),{status:403})
-  act('M004','review',{id,approve:true,coachId})
+  act('M004','review',{id,approve:true})
+  s.save({...s.getOrder(id),coachId,coachName:profile.name},'M004','历史活动')
   member('signup',{id})
-  assert.equal(view('event',id).registered,1)
+  assert.throws(()=>view('event',id),{status:403})
   assert.throws(()=>coach('event',id),{status:403})
   const {ids:[sessionId]}=act('M004','training.schedule',{title:'表演训练',clubId:'C21',coachId,
     date:'2026-12-21',hours:2,weeks:1,course:'表演指导',notify:true,venueId:'V01',slot:'18:00–19:30'})
@@ -139,48 +279,43 @@ test('后台将教练档案绑定到会员，指定的活动和训练可查，�
   assert.equal(view('training',sessionId).rows[0].name,'张三')
   const state=snapshot(s,'M001','M020')
   assert.ok(!state.trainingHub.coaches.some(c=>'memberId' in c))
-  assert.equal(state.coachSessions.length,2)
+  assert.deepEqual(state.coachSessions.map(r=>[r.kind,r.id]),[['training',sessionId]])
   act('M004','training.profile',{...profile,id:coachId,memberId:''})
   assert.deepEqual(snapshot(s,'M001','M020').coachSessions,[])
   assert.throws(()=>view('event',id),{status:403})
   assert.throws(()=>view('training',sessionId),{status:403})
 })
 
-test('授课安排由管理员在活动预算批复时指定，驳回不保存，教练名称取自教练库',t=>{
-  const {s,act,coach}=start(t)
+test('活动申请和审批拒绝指定教练或授课单位，重新提交后正常发布',t=>{
+  const {s,act}=start(t)
   const proposal={name:'合唱表演',date:'2026-12-23',lines:[{category:'保险',amount:1000}]}
-  for(const field of [{coachId:'M003'},{coachName:'自填'},{teachingUnit:'自填'}]){
-    assert.throws(()=>act('M002','submit',{...proposal,...field}),{status:403})
-  }
   const {id}=act('M002','submit',proposal)
   const review=fields=>act('M004','review',{id,approve:true,...fields})
-  const inactive=training.library(s).coaches.find(c=>!c.active)
-  assert.throws(()=>act('M002','review',{id,approve:true,coachId:'M003'}),{status:403})
-  assert.throws(()=>review({coachId:inactive.id}),/教练库/)
-  assert.throws(()=>review({coachId:'M003',teachingUnit:'授课单位'}),/一项/)
-  assert.throws(()=>review({teachingUnit:'某'.repeat(81)}),/80/)
+  for(const field of [{coachId:'M003'},{coachName:'自填'},{teachingUnit:'自填'}]){
+    assert.throws(()=>act('M002','submit',{...proposal,...field}),{status:403})
+    assert.throws(()=>review(field),{status:403})
+  }
   assert.equal(s.getOrder(id).status,'待审批')
-  review({approve:false,note:'请调整',coachId:'M003'})
-  assert.equal(s.getOrder(id).coachId,undefined)
+  review({approve:false,note:'请调整'})
   act('M002','submit',{...proposal,id})
-  review({coachId:'M003',coachName:'伪造名称'})
-  const approved=snapshot(s,'M002').events.find(e=>e.id===id)
-  assert.equal(approved.coachId,'M003')
-  assert.equal(approved.coachName,'陈老师')
-  assert.equal(approved.teachingUnit,undefined)
-  assert.equal(coach('event',id).registered,0)
+  review({})
+  const approved=s.getOrder(id)
+  assert.equal(approved.status,'报名中')
+  for(const key of ['coachId','coachName','teachingUnit'])assert.ok(!(key in approved))
 })
 
-test('指定授课单位或不指定均不向默认教练开放新活动名单',t=>{
+test('历史活动的教练字段不再显示，也不授予教练活动名单权限',t=>{
   const {s,act,coach}=start(t)
-  for(const unit of ['  艺术团  ','']){
-    const {id}=act('M002','submit',{name:'专场演出',date:'2026-12-23',lines:[{category:'保险',amount:1000}]})
-    act('M004','review',{id,approve:true,teachingUnit:unit})
-    const event=snapshot(s,'M002').events.find(e=>e.id===id)
-    assert.equal(event.teachingUnit,unit.trim()||undefined)
-    assert.ok(!event.coachId&&!event.coachName)
-    assert.throws(()=>coach('event',id),{status:403})
-    assert.ok(!snapshot(s,'M001','M003').coachSessions.some(e=>e.kind==='event'&&e.id===id))
-    assert.equal(act('M002','roster.view',{kind:'event',id}).registered,0)
+  const {id}=act('M002','submit',{name:'专场演出',date:'2026-12-23',lines:[{category:'保险',amount:1000}]})
+  act('M004','review',{id,approve:true})
+  const legacy={coachId:'M003',coachName:'陈老师',teachingUnit:'艺术团',coachAttended:true}
+  s.save({...s.getOrder(id),...legacy},'M004','历史活动')
+  assert.throws(()=>coach('event',id),{status:403})
+  assert.ok(!snapshot(s,'M001','M003').coachSessions.some(e=>e.kind==='event'))
+  for(const role of ['M002','M004']){
+    const event=snapshot(s,role).events.find(e=>e.id===id)
+    for(const key of Object.keys(legacy))assert.ok(!(key in event))
+    assert.equal(act(role,'roster.view',{kind:'event',id}).registered,0)
   }
+  assert.equal(s.getOrder(id).coachId,'M003')
 })

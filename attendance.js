@@ -54,24 +54,18 @@ function act(s,input,personId=input.role){
       const {belongs,openForTrial}=require('./member-activities')
       const entry=s.signups(id).find(r=>r.id===personId)
       check(belongs(s,personId,event)||(entry?.trial&&openForTrial(event)),'请先报名该俱乐部的体验活动',403)
-      check(entry?.status==='已报名','请先正式报名，候补成功后方可签到',409)
+      check(entry?.status==='已报名',entry?.status==='候补'?'本场仍在候补，递补成功后方可签到':'请先报名本场活动，再签到',409)
     }
   }
   const fix=coordinates(input.location)
   const existing=()=>records(s,personId,personId).records.find(r=>r.kind===kind&&r.id===id)
   const previous=existing()
-  if(previous&&kind==='training'){
-    if(role===lead)require('./directory').requireClub(s,role,previous.clubId)
-    check(!previous.cancelledAt,'本场训练已取消',409)
-    const t=id===1?s.training():s.one('SELECT completed FROM training_sessions WHERE id=?',id)
-    check(!t.completed,'本场训练已完成',409)
+  if(kind==='training'){
+    // The idempotent roll call checks current eligibility even on retries.
+    require('./training').act(s,{action:'checkin',sessionId:id,role},personId)
   }
   if(previous)return {record:previous,duplicate:true}
-
-  if(kind==='training'){
-    // The training module validates notification, membership and session status.
-    require('./training').act(s,{action:'checkin',sessionId:id,role},personId)
-  }else if(!event.isSample){
+  if(kind==='activity'&&!event.isSample){
     s.run('INSERT INTO member_attendance(oid,person,at,actor) VALUES(?,?,?,?)',id,personId,at,personId)
   }
   s.run('INSERT INTO attendance_mark(person,kind,target,at,latitude,longitude,accuracy) VALUES(?,?,?,?,?,?,?)',

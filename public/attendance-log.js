@@ -32,10 +32,12 @@ function summarize(rows){
   return {...totals,people:[...people.values()]}
 }
 
-export function openAttendanceLog(ctx){
-  if(!['M002','M004'].includes(ctx.role))return ctx.toast('请使用俱乐部负责人或管理员身份查看')
+export function openAttendanceLog(ctx,year){
+  if(ctx.role!=='M002')return ctx.toast('请使用俱乐部负责人身份查看')
   if(document.querySelector('.mc-attendance-log[open]'))return
-  const {esc,official}=ctx
+  const {esc}=ctx
+  const period=/^\d{4}$/.test(year)?year:''
+  const inPeriod=r=>!period||r.date?.startsWith(period+'-')
   const dialog=document.createElement('dialog')
   dialog.className='mc-attendance-log'
   dialog.setAttribute('aria-labelledby','al-title')
@@ -43,13 +45,11 @@ export function openAttendanceLog(ctx){
   const tabs=[['details','签到明细'],['members','按人员汇总']]
   dialog.innerHTML=`<header>
       <button data-log-back>${icon('back')}返回</button>
-      <h2 id="al-title" tabindex="-1" autofocus>签到统计</h2>
-      <span class="al-badge al-daily">${official?'仅台账':'演示数据'}</span>
-      ${official?'':`<button data-log-refresh aria-label="刷新签到统计">${icon('reload')}刷新</button>`}
+      <h2 id="al-title" tabindex="-1" autofocus>${period?period+' 年':''}签到统计</h2>
+      <span class="al-badge al-daily">演示数据</span>
+      <button data-log-refresh aria-label="刷新签到统计">${icon('reload')}刷新</button>
     </header>
-    <main>${official?`<div class="al-panel al-empty">${icon('activity',32)}
-      <h3>台账未提供个人签到明细</h3>
-      <p>年度台账仅有训练人次汇总。返回年度看板，切换到“含演示数据”后可查看本机签到。</p></div>`:`
+    <main>
       <div class="al-panel al-filters">
         <label>俱乐部<select name="logClub"></select></label>
         <label>所属活动或训练<select name="logTarget"></select></label>
@@ -66,14 +66,13 @@ export function openAttendanceLog(ctx){
         </div>
         <div class="al-table"></div>
         <p class="al-note"></p>
-      </section>`}
+      </section>
     </main>`
   const q=s=>dialog.querySelector(s)
   q('[data-log-back]').onclick=()=>dialog.close()
   dialog.onclose=()=>dialog.remove()
   document.body.append(dialog)
   dialog.showModal()
-  if(official)return
 
   const club=q('[name=logClub]'),target=q('[name=logTarget]'),search=q('[name=logSearch]')
   const chip=q('[data-log-clear-person]'),refresh=q('[data-log-refresh]')
@@ -93,7 +92,7 @@ export function openAttendanceLog(ctx){
   }
   function load(data){
     const selectedClub=club.value
-    rows=data.attendance.records
+    rows=data.attendance.records.filter(inPeriod)
     const teams=data.clubs.filter(c=>!data.managedClubId||c.id===data.managedClubId)
     clubs=new Map(teams.map(c=>[c.id,c.name]))
     club.innerHTML=(data.managedClubId?'':option('','全部俱乐部'))+teams.map(c=>option(c.id,`${c.id}　${c.name}`)).join('')
@@ -101,13 +100,13 @@ export function openAttendanceLog(ctx){
     options=new Map()
     // Include published sessions with no sign-ins so a leader can check an empty roll.
     for(const e of [...data.events,...data.showcase]){
-      if(!['待审批','已驳回'].includes(e.status)){
+      if(inPeriod(e)&&!['待审批','已驳回'].includes(e.status)){
         options.set('activity:'+e.id,{kind:'activity',id:e.id,clubId:e.clubId,title:e.name,
           date:e.date,time:e.startTime||e.slot,isSample:e.isSample})
       }
     }
     for(const t of data.trainingHub.sessions){
-      if(t.notified||t.completed)options.set('training:'+t.id,{kind:'training',id:t.id,clubId:t.clubId,title:t.title,date:t.date,time:t.slot})
+      if(inPeriod(t)&&(t.notified||t.completed))options.set('training:'+t.id,{kind:'training',id:t.id,clubId:t.clubId,title:t.title,date:t.date,time:t.slot})
     }
     for(const r of rows)if(r.kind!=='daily'&&!options.has(targetKey(r)))options.set(targetKey(r),r)
     updateOptions()

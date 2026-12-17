@@ -1,37 +1,38 @@
 import {choice} from './booking.js'
+import {ACTIVITY_TYPES,ACTIVITY_LEVELS,OUTREACH,OUTREACH_LABELS} from './activity-types.js'
 const kindName=kind=>kind==='voucher'?'结算凭证':'现场照片'
-const optionalCount=v=>v==null||v===''?null:Number(v)
+const optionalNumber=v=>v==null||v===''?null:Number(v)
 const applicationKeys=[
   'activityType','level','organizer','implementer','handler','location','startTime','endDate','endTime','deadline',
   'attendees','plannedParticipants','plannedPerformers'
 ]
 export function baseFields(order){
-  return Object.fromEntries(applicationKeys.map(k=>[k,order?.[k]??'']))
+  const keys=order?.activityType===OUTREACH?applicationKeys.concat(Object.keys(OUTREACH_LABELS)):applicationKeys
+  return Object.fromEntries(keys.map(k=>[k,order?.[k]??'']))
 }
 export function formFields(d){
   const fields=baseFields(d)
-  fields.plannedParticipants=optionalCount(d.plannedParticipants)
-  fields.plannedPerformers=optionalCount(d.plannedPerformers)
+  fields.plannedParticipants=optionalNumber(d.plannedParticipants)
+  fields.plannedPerformers=optionalNumber(d.plannedPerformers)
+  if(fields.activityType===OUTREACH)fields.teachingHours=optionalNumber(d.teachingHours)
   return fields
 }
 export function eventInfo({role,esc,money},e,onlyDetails=false){
   const manager=role==='M004'||role==='M002'
-  const showCoach=manager&&!(role==='M002'&&['待结算','结算退回'].includes(e.status))
-  const proof=showCoach&&e.coachProof
   const timing=[e.startTime,e.endDate && e.endDate!==e.date?e.endDate:'',e.endTime].filter(Boolean).join(' — ')
   const pairs=[
     ['类型与级别',[e.activityType,e.level].filter(Boolean).join(' · ')],
+    ...(manager&&e.activityType===OUTREACH?Object.entries(OUTREACH_LABELS).map(([key,label])=>[label,e[key]]):[]),
     ['主办组织',e.organizer],['开展单位',e.implementer],
     ['活动时间',timing?e.date+' '+timing:''],
     ['活动地点',[e.venueName,e.startTime&&e.endTime?'':e.slot,e.location].filter(Boolean).join(' · ')],
     ['报名截止',e.deadline?.replace('T',' ')],
     ...(manager?[
-      ['报名范围',e.allowTrial?'本队会员及其他俱乐部体验会员':'仅本俱乐部会员'],
-      ['经办人',e.handler],['授课教练',e.coachName],['授课单位',e.teachingUnit],['参加人员',e.attendees],
+      ['报名范围',e.allowTrial===false?'仅本俱乐部会员':'本队会员及其他俱乐部体验会员'],
+      ['经办人',e.handler],['参加人员',e.attendees],
       ['计划参与人数',e.plannedParticipants],['计划演员人数',e.plannedPerformers],
       ['实际参与人数',e.participants],['实际演员人数',e.performers],
-      ['获奖情况',e.award],['活动复盘',e.recap],
-      ['教练签到',proof?`${proof.name} · ${proof.at} 提交`:showCoach&&e.coachAttended===false?'本场无教练':'']
+      ['获奖情况',e.award],['活动复盘',e.recap]
     ]:[])
   ].filter(([,v])=>v!=null && v!=='')
   const fields=pairs.map(([key,value])=>`<div><dt>${key}</dt><dd>${esc(value)}</dd></div>`).join('')
@@ -40,14 +41,13 @@ export function eventInfo({role,esc,money},e,onlyDetails=false){
   if(!fields && !paid && !files.length) return ''
   return `<section class="ye-info">
     ${fields?`<dl>${fields}</dl>`:''}
-    ${proof?`<div class="ye-files"><button type="button" data-coach-photo="${esc(e.id)}" data-caption="${esc(e.name)}">查看教练打卡照片</button></div>`:''}
     ${paid?`<table><thead><tr><th>科目</th><th>批复</th><th>实付</th></tr></thead><tbody>
       ${e.lines.map(l=>`<tr><td>${esc(l.category)}</td><td>¥${money(l.amount)}</td><td class="${l.actual>l.amount?'ye-danger':''}">¥${money(l.actual)}</td></tr>`).join('')}
     </tbody></table>`:''}
     ${files.length?`<div class="ye-files">${files.map((f,i)=>`<button type="button" data-event-file="${f.id}" data-order-id="${esc(e.id)}">查看${kindName(f.kind)} ${i+1}</button>`).join('')}</div>`:''}
   </section>`
 }
-function view(image,title){
+export function view(image,title){
   const dlg=document.createElement('dialog')
   dlg.className='ye-view'
   const close=document.createElement('button')
@@ -63,13 +63,6 @@ function view(image,title){
   dlg.showModal()
 }
 export function bindEventFiles(root,ctx){
-  root.querySelectorAll('[data-coach-photo]').forEach(btn=>{
-    btn.onclick=async ev=>{
-      ev.stopPropagation()
-      const {viewCoachProof}=await import('./coach-proof.js')
-      await viewCoachProof(ctx,{kind:'event',id:btn.dataset.coachPhoto,title:btn.dataset.caption})
-    }
-  })
   root.querySelectorAll('[data-event-file]').forEach(btn=>{
     btn.onclick=async ev=>{
       ev.stopPropagation()
@@ -85,9 +78,15 @@ export function bindEventFiles(root,ctx){
 export function applicationExtras(d,field,area){
   const pair=(a,b)=>`<div class="yl-pair">${a}${b}</div>`
   const count='type="number" min="0" max="1000000" inputmode="numeric"'
+  const outreach=`<fieldset class="ye-outreach" ${d.activityType===OUTREACH?'':'hidden disabled'}>
+    <legend>对外服务信息（选填）</legend>
+    ${field('serviceUnit',OUTREACH_LABELS.serviceUnit,d.serviceUnit,'maxlength="160"')}
+    ${area('lecturers',OUTREACH_LABELS.lecturers,d.lecturers,2,1200,'多人可用顿号分隔')}
+    ${field('teachingHours',OUTREACH_LABELS.teachingHours,d.teachingHours,'type="number" min="0" max="1000000" step="any" inputmode="decimal" placeholder="可填小数，仅交流时可留空"')}
+  </fieldset>`
   return {
-    basics:choice('activityType','活动类型',['组织','参与','协办','其他'],d.activityType)+
-      choice('level','活动级别',['国家级','省级','苏州市级','张家港市级','市级','村级','公司级','其他'],d.level)+
+    basics:choice('activityType','活动类型',ACTIVITY_TYPES,d.activityType)+outreach+
+      choice('level','活动级别',ACTIVITY_LEVELS,d.level)+
       field('organizer','主办组织',d.organizer,'maxlength="160" placeholder="填写主办方全称"')+
       pair(field('implementer','开展单位',d.implementer,'maxlength="160"'),field('handler','经办人',d.handler,'maxlength="40"')),
     time:pair(field('date','活动日期',d.date,'type="date" required min="2026-01-01" max="2026-12-31"'),
@@ -96,14 +95,14 @@ export function applicationExtras(d,field,area){
       field('location','活动地点',d.location,'maxlength="160" placeholder="场地地址或集合地点"'),
     people:pair(field('capacity','报名名额（人）',d.capacity,'inputmode="numeric" maxlength="5" required'),
       field('deadline','报名截止（北京时间）',d.deadline,'type="datetime-local" min="2026-01-01T00:00" max="2026-12-31T23:59"'))+
-      `<label class="yl-trial"><input type="checkbox" name="allowTrial" ${d.allowTrial?'checked':''}>允许其他俱乐部会员报名体验</label>`+
+      `<label class="yl-trial"><input type="checkbox" name="allowTrial" ${d.allowTrial===false?'':'checked'}>允许其他俱乐部会员报名体验</label>`+
       area('attendees','参加人员',d.attendees,2,1200,'可填写人员名单或团队，如一、二声部团员')+
       pair(field('plannedParticipants','计划参与人数',d.plannedParticipants,count),field('plannedPerformers','计划演员人数',d.plannedPerformers,count))+
       '<p class="yl-note">计划人数与报名名额、保险数量分别填写。</p>'
   }
 }
 export function settlementFields(bill){
-  return {award:bill.award,recap:bill.recap,performers:optionalCount(bill.performers),participants:optionalCount(bill.participants),
+  return {award:bill.award,recap:bill.recap,performers:optionalNumber(bill.performers),participants:optionalNumber(bill.participants),
     attachments:bill.attachments.map(({id,kind,image})=>({id,kind,image}))}
 }
 function fileList(items){
@@ -122,7 +121,7 @@ export function settlementExtras(bill,field,area){
   </div>
   <details class="ye-more"><summary>参演人数、获奖与复盘 <small>选填</small></summary>
     <div class="yl-pair">${field('participants','实际参与人数',bill.participants,count)}${field('performers','实际演员人数',bill.performers,count)}</div>
-    ${area('award','获奖情况',bill.award,2,300,'结算通过后可登记奖项与获奖人')}
+    ${area('award','获奖情况',bill.award,2,300,'结算后可登记奖项与获奖人')}
     ${area('recap','活动复盘',bill.recap,3,1000,'记录本次经验和改进建议')}
   </details>`
 }

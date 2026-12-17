@@ -1,3 +1,5 @@
+import {HONOR_LEVELS} from './activity-types.js'
+
 function entries({data,esc}, id) {
   const honors=data.honors.filter(row=>row.activity_id===id)
   const press=data.publicity.filter(row=>row.activity_id===id)
@@ -53,7 +55,7 @@ function recipients({data,esc},event){
 }
 function editor(kind, date,ctx,event) {
   const honor=kind==='honor'
-  const levels=honor?['国家级','省级','市级','县级','公司级']:['国家级','省级','苏州市级','张家港市级','村级','公司级']
+  const levels=honor?HONOR_LEVELS:['国家级','省级','苏州市级','张家港市级','村级','公司级']
   const field=(key,label,placeholder,max)=>`<label class="yl-field"><span>${label}</span>
     <input name="${key}" required maxlength="${max}" placeholder="${placeholder}"></label>`
   return `<fieldset data-entry="${kind}" ${honor?'':'hidden'}>

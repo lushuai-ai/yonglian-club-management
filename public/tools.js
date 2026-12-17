@@ -1,5 +1,5 @@
 import {readMembers} from './xlsx.js'
-const sections={contracts:'供应商与年度合同',importMembers:'会员导入',model:'模型配置',poster:'活动宣传海报',identity:'本地登录联调'}
+const sections={suppliers:'供应商库',importMembers:'会员导入',model:'模型配置',poster:'活动宣传海报',identity:'本地登录联调'}
 const table=(headers,rows)=>'<div class="yx-table"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const field=(name,label,ph='',other='')=>`<label>${label}<input name="${name}" placeholder="${ph}" ${other}></label>`
 const btn=(key,text,primary=false)=>`<button type="button" data-key="${key}" class="${primary?'primary':''}">${text}</button>`
@@ -40,7 +40,7 @@ export async function openTool(ctx,section,id){
     msg.textContent=message;msg.hidden=!message;msg.classList.toggle('yx-bad',bad)
   }}
   try{
-    const init={contracts,importMembers,model,identity,poster:async(...args)=>(await import('./poster.js')).poster(...args)}[section]
+    const init={suppliers,importMembers,model,identity,poster:async(...args)=>(await import('./poster.js')).poster(...args)}[section]
     const handler=await init(ctx,ui,id)
     d.addEventListener('click',async e=>{
       const b=e.target.closest('[data-key]')
@@ -128,42 +128,120 @@ function importMembers({act,esc,official},{d,content,$,say,dirty}){
     }finally{file.disabled=false}
   }
 }
-function contracts({data,esc,act,fresh,money},{content,$,val,dirty,say}){
-  let prices=data.prices
-  content.innerHTML=`<p class="yx-tip">历史报价仅供参考。未登记报价显示「待询价」，合同额度与俱乐部活动预算分开管理。</p>
-  <details><summary>新增年度合同或报价</summary><section>
-    <div class="yx-split">
-    ${field('supplier','供应商名称','请使用脱敏名称')}${field('code','合同编号','例如 HT-2026-01')}
-    ${field('year','合同年度','','type="number" min="2000" max="2026" value="2026"')}${field('quota','合同年度额度（元）','未填可留空')}
-    ${field('item','服务项目','例如 合唱服租赁')}${field('detail','项目描述','选填')}
-    ${field('price','合同单价（元）','留空表示待询价')}${field('unit','计价单位','例如 套')}
-    </div>${buttons(btn('save','保存本地合同',true))}</section></details>
-    <input type="search" aria-label="搜索合同" placeholder="搜索供应商、项目、年份或合同编号"><div id="yx-prices"></div>`
+function suppliers(ctx,{d,content,$,val,dirty,say}){
+  const {esc,money,official}=ctx
+  let data=ctx.data,editing,onlyGuidance=false
+  content.innerHTML=`<div class="yx-supplier-browser">
+    <div class="yx-supplier-tools">
+      <input type="search" aria-label="搜索供应商" placeholder="搜索名称或服务项目">
+      <div class="yx-supplier-tabs" role="group" aria-label="供应商筛选">${btn('all','全部')}${btn('guidance','指导')}</div>
+      ${official?'':btn('coach','＋ 新增教练')+btn('supplier.new','＋ 新增供应商',true)}
+    </div>
+    <div class="yx-supplier-list"></div><div class="yx-pending"></div>
+    </div><section class="yx-supplier-editor" hidden></section>`
+  const search=$('[type=search]'),browser=$('.yx-supplier-browser'),editor=$('.yx-supplier-editor')
   function draw(){
-    const rows=prices.filter(p=>[p.year,p.supplier,p.project,p.detail,p.contract].join(' ').toLowerCase().includes($('input[type=search]').value.trim().toLowerCase()))
-    const show=n=>n==null?'未填':'¥'+money(n)
-    $('#yx-prices').innerHTML=`<p>${new Set(rows.map(p=>p.supplier)).size} 家供应商 · ${rows.length} 个项目</p>`+
-      table(['供应商 / 年度','服务项目','参考单价','合同编号 / 额度'],rows.slice().sort((a,b)=>(b.year||0)-(a.year||0)).map(p=>[
-        esc(p.supplier)+'<br><small>'+esc(p.year||'年度未填')+' · '+esc(p.source)+'</small>',esc(p.project)+'<br><small>'+esc(p.detail)+'</small>',
-        p.price==null?'待询价':show(p.price)+' / '+esc(p.unit)+'<br><small>'+esc(p.tag)+'</small>',
-        esc(p.contract||'未登记')+'<br><small>'+show(p.limit)+'</small>']))+
-      '<h3 style="margin-top:20px">历史活动费用</h3>'+table(['活动','来源','原预算','实付'],data.histories.map(h=>[esc(h.name),esc(h.source),show(h.budget),show(h.actual)]))
+    const term=search.value.trim().toLowerCase()
+    $('[data-key=all]').setAttribute('aria-pressed',!onlyGuidance)
+    $('[data-key=guidance]').setAttribute('aria-pressed',onlyGuidance)
+    const matches=values=>values.join(' ').toLowerCase().includes(term)
+    const rows=data.suppliers.filter(s=>(!onlyGuidance||s.guidance)&&matches([s.name,s.service,...s.projects]))
+    const list=rows.map(s=>{
+      const quotes=data.prices.filter(p=>p.supplierId===s.id&&(!onlyGuidance||p.guidance))
+      const priced=quotes.filter(p=>p.price!=null)
+      const rates=priced.map(p=>{
+        const project=priced.length>1?`<small>${esc(p.project)}</small> `:''
+        return `<div>${project}¥${money(p.price)}${p.unit?' / '+esc(p.unit):''}</div>`
+      }).join('')
+      const manage=s.coachId?quotes.filter(p=>p.coachId).map(p=>btn('coach.'+p.coachId,'编辑')).join('')+
+        btn('toggle.'+s.id,s.active?'停用':'启用'):btn('supplier.edit.'+s.id,'编辑')
+      return `<div class="yx-supplier">
+        <div class="yx-supplier-name"><b>${esc(s.name)}</b>${s.guidance?'<span class="yx-guide-tag">指导</span>':''}${s.active?'':'<span>已停用</span>'}</div>
+        <div class="yx-supplier-price">${rates||'<small>待询价</small>'}</div>
+        <div class="yx-supplier-actions">${official?'':manage}</div>
+      </div>`
+    }).join('')
+    $('.yx-supplier-list').innerHTML=`<div class="yx-supplier yx-supplier-heading"><span>名称</span><span>预估报价</span></div>
+      ${list||'<p class="yx-muted">没有匹配的供应商</p>'}`
+    const pending=data.trainingHub.coaches.filter(c=>!c.active&&matches([c.name,c.id]))
+    $('.yx-pending').innerHTML=pending.length&&!official&&!onlyGuidance?`<details ${term?'open':''}>
+      <summary>待确认人员（${pending.length}）</summary>
+      <p class="yx-muted">确认教练资料和报价后，负责人可在「教练指导」中选择。</p>
+      <div>${pending.map(c=>btn('coach.'+c.id,esc(c.name))).join('')}</div>
+    </details>`:''
   }
-  $('input[type=search]').oninput=draw;draw()
-  const amount=k=>{
-    const v=val(k)
-    if(!v)return null
-    if(!/^\d{1,9}(\.\d{1,2})?$/.test(v))throw Error('金额应为非负数，最多两位小数')
-    return Math.round(Number(v)*100)
+  function edit(s){
+    editing=s
+    browser.hidden=true
+    editor.hidden=false
+    const guidance=s?.guidance??onlyGuidance
+    editor.innerHTML=`<h3>${s?'编辑供应商':'新增供应商'}</h3>
+      ${field('supplierName','名称','填写人员或单位名称',`maxlength="80" value="${esc(s?.name)}" ${s?.count?'readonly':''}`)}
+      <div class="yx-split">
+        ${field('estimate','预估报价（元）','留空表示待询价',`inputmode="decimal" maxlength="11" value="${s?.estimate==null?'':s.estimate/100}"`)}
+        ${field('unit','计价单位','如 课时、场、次',`maxlength="12" value="${esc(s?.unit||(guidance?'课时':'项'))}"`)}
+      </div>
+      <label class="yx-supplier-active"><input name="guidance" type="checkbox" ${guidance?'checked':''}>指导</label>
+      <small>勾选后，负责人可在活动预算的「教练指导」中选择该人员或单位。</small>
+      <div class="yx-service">${field('service','报价项目（选填）','如 交通费、活动物资',`maxlength="200" value="${esc(s?.service)}"`)}</div>
+      <label class="yx-supplier-active"><input name="active" type="checkbox" ${s&&!s.active?'':'checked'}>启用供应商</label>
+      ${buttons(btn('supplier.save','保存供应商',true),btn('supplier.cancel','取消'))}`
+    $('.yx-service').hidden=guidance
+    $('[name=guidance]').onchange=e=>{
+      const checked=e.target.checked
+      $('.yx-service').hidden=checked
+      if(['项','课时',''].includes(val('unit')))$('[name=unit]').value=checked?'课时':'项'
+    }
+    d.scrollTop=0
+    $(s?.count?'[name=estimate]':'[name=supplierName]').focus()
   }
-  return async()=>{
-    await act('contract',{supplier:val('supplier'),code:val('code'),item:val('item'),year:Number(val('year')),detail:val('detail'),unit:val('unit'),price:amount('price'),quota:amount('quota')})
-    prices=(await fresh()).prices
-    $('details').open=false
-    $('input[type=search]').value=val('code')
-    dirty();draw();say('合同已加入本机价目库，可在活动预算明细中选择。')
+  function closeEditor(){
+    editor.hidden=true
+    editor.innerHTML=''
+    browser.hidden=false
+    d.scrollTop=0
+  }
+  async function saved(message){
+    dirty()
+    data=await ctx.fresh()
+    closeEditor()
+    search.value=''
+    draw()
+    say(message)
+  }
+  search.oninput=draw
+  draw()
+  return async key=>{
+    if(key==='guidance'||key==='all'){
+      onlyGuidance=key==='guidance'
+      return draw()
+    }
+    if(official)return
+    if(key==='coach'||key.startsWith('coach.')){
+      const {openCoachProfile}=await import('./training.js')
+      return openCoachProfile({...ctx,data,refresh:()=>saved('教练资料和预估报价已更新。')},key.split('.')[1])
+    }
+    if(key.startsWith('toggle.')){
+      const row=data.suppliers.find(s=>s.id===Number(key.split('.')[1]))
+      await ctx.act('supplier.save',{id:row.id,name:row.name,active:!row.active})
+      return saved(row.active?'已停用，已提交的预算和训练排期不变。':'已启用。')
+    }
+    if(key==='supplier.new')return edit()
+    if(key.startsWith('supplier.edit.'))return edit(data.suppliers.find(s=>s.id===Number(key.split('.')[2])))
+    if(key==='supplier.cancel')return closeEditor()
+    if(key==='supplier.save'){
+      const name=val('supplierName'),price=val('estimate'),active=$('[name=active]').checked
+      const guidance=$('[name=guidance]').checked
+      if(!name)throw Error('请填写人员或单位名称')
+      if(price&&!/^\d{1,8}(\.\d{1,2})?$/.test(price))throw Error('预估报价应为非负数，最多两位小数')
+      await ctx.act('supplier.save',{id:editing?.id,name,active,guidance,service:val('service'),
+        estimate:price?Math.round(Number(price)*100):null,unit:val('unit')||(guidance?'课时':'项')})
+      if(!guidance)onlyGuidance=false
+      return saved(active?'供应商已保存。':'供应商已停用。')
+    }
   }
 }
+
 async function model({act,esc},{content,$,val,say}){
   let info=await act('model.status'),type='text'
   const draw=()=>{

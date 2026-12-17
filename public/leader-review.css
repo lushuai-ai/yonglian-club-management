@@ -1,19 +1,34 @@
-.yl .lr-review .mc-modes{width:fit-content;max-width:100%;flex-wrap:wrap}
+.lr-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:15px}
+.yl .lr-review .mc-modes{width:fit-content;max-width:100%;flex-wrap:wrap;margin-top:0}
+.yl .lr-toolbar .yl-btn{margin-left:auto;min-height:42px}
 .yl .lr-review .mc-modes button{padding-inline:14px}
 .lr-review .mc-badge{align-items:flex-start}
 .lr-review .mc-badge small{font-size:12px;line-height:1.6}
 .lr-review .mc-badge .yl-link{margin-top:4px;font-size:13px}
 .lr-review .mc-season>div:not(:first-child){flex-shrink:0}
+.lr-outreach .mc-facts>div{grid-template-columns:94px minmax(0,1fr)}
 .lr-training.mc-sheet{padding:4px 18px}
 .lr-training .mc-score-items b{color:var(--accent);font-size:22px}
-.yl .lr-training .yl-note{margin:-4px 16px 14px;text-align:center;font-size:12px}
+.yl .lr-training .yl-note{margin:-4px 8px 14px;text-align:center;font-size:12px;text-wrap:balance}
+.yl .lr-training .yl-note+.yl-note{margin-top:-9px}
 .lr-training summary span{float:right;color:var(--mute);font-weight:500;font-size:13px}
 .lr-training table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}
 .lr-training :is(th,td){padding:11px 8px;border-top:1px solid var(--edge)}
 .lr-training th:first-child{text-align:left}
 .lr-training thead th{color:#545f73;font-size:13px;background:#faf9f6}
 .lr-training th small{display:block;color:var(--mute);font-weight:400}
+.lr-sessions.mc-sheet{padding:0 18px}
+.lr-session{display:flex;align-items:center;gap:12px}
+.yl .lr-session-open{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:15px 0}
+.lr-session+.lr-session{border-top:1px solid var(--edge)}
+.lr-session small{display:block;margin-top:5px;font-size:13px;color:var(--mute);line-height:1.6}
+.lr-session small span{display:inline-block;white-space:nowrap}
+.lr-session small span::before{content:'· ';white-space:pre}
+.lr-session b{font-size:16px}
+.yl .lr-session-open:hover b{color:var(--accent)}
 @media(max-width:650px){
+  .lr-session{flex-direction:column;align-items:stretch;gap:0}
+  .lr-session .yl-btn{margin-bottom:14px}
   .lr-training.mc-sheet{padding-inline:8px}
   .lr-training .mc-point-log{padding-inline:8px}
   .lr-training .mc-score-items b{font-size:19px}
@@ -36,9 +51,19 @@
   .yl .lr-review .mc-recap{grid-template-columns:94px minmax(0,1fr) 18px;gap:16px;padding:16px}
   .lr-review .mc-recap strong{font-size:16px}
 }
-@media(max-width:375px){
-  .yl .lr-review .mc-modes{width:100%}
+@media(max-width:440px){
+  .lr-review .mc-season:has(.lr-teaching){display:grid;grid-template-columns:repeat(3,1fr)}
+  .lr-review .mc-season:has(.lr-teaching)>div:first-child{grid-column:1/-1}
+  .lr-session small span{display:block}
+  .lr-session small span::before{content:none}
+  .lr-toolbar{gap:6px}
+  .yl .lr-review .mc-modes{flex:1}
+  .yl .lr-toolbar .yl-btn{padding-inline:9px}
   .yl .lr-review .mc-modes button{padding-inline:8px}
+}
+@media(max-width:375px){
+  .yl .lr-review .mc-modes button{padding-inline:4px}
+  .lr-toolbar .yl-btn svg{display:none}
   .lr-review .mc-badge{gap:10px;padding:12px}
   .lr-review .mc-badge>span{width:36px;height:36px}
   .lr-review .mc-badge b{font-size:15px}

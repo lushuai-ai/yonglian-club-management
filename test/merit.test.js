@@ -37,6 +37,7 @@ test('积分按年去重，报名、候补和体验不计到场，只有负责�
   assert.equal(snapshot(db,'M002').events[0].signups[0].attended,true)
   db.run("INSERT INTO daily VALUES('M001','2025-12-01'),('M001','2026-11-01')")
   call('M002','notify')
+  call('M001','roster.signup',{kind:'training',id:1})
   call('M001','checkin')
   call('M001','checkin')
   call('M002','complete',{coachProof:{name:'陈老师',image}})
@@ -77,8 +78,7 @@ test('年度评优按会员去重，权限、积分变化、重复确认和撤�
 test('个人回顾只收录获奖人名单中的本人，不将俱乐部集体奖算给全部会员',t=>{
   const {call,id,me}=scenario(t)
   call('M002','end',{id})
-  call('M002','settle',{id,actual:900,coachAttended:false})
-  call('M004','audit',{id,approve:true})
+  call('M004','settle',{id,actual:900,coachAttended:false})
   const award={id,kind:'honor',level:'市级',date:'2026-12-18',issuer:'市文体协会'}
   call('M002','achievement',{...award,name:'团体金奖'})
   call('M002','achievement',{...award,name:'最佳个人',recipient_ids:['M001']})

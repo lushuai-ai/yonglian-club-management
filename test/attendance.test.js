@@ -94,7 +94,7 @@ test('候补、非本会、冒名及非法定位均不能写入，体验签到�
   assert.deepEqual(view().records,[])
 })
 
-test('负责人以带队身份签到本队活动，按人按场去重，不占名额或代替教练凭证',t=>{
+test('负责人签到本队活动，按人按场去重，不占名额，结算无需教练凭证',t=>{
   const {s,act,sign,view}=fixture(t)
   const {id}=act(lead,'submit',{...form,capacity:1})
   const mark=(extra={})=>act(lead,'attendance.sign',{kind:'activity',id,...extra})
@@ -118,8 +118,8 @@ test('负责人以带队身份签到本队活动，按人按场去重，不占�
   assert.deepEqual(act(lead,'roster.view',{kind:'event',id}).rows.map(r=>r.id),[member])
   act(lead,'end',{id})
   assert.throws(()=>mark(),/结束/)
-  assert.throws(()=>act(lead,'settle',{id,actual:500}),/教练/)
-  act(lead,'coachProof.event',{id,coachProof:{name:'陈老师',image}})
+  assert.equal(act(admin,'settle',{id,actual:500}).status,'已结算')
+  assert.ok(!Object.hasOwn(s.getOrder(id),'coachAttended'))
   assert.equal(view(lead).counts.activity,2)
   assert.equal(act(admin,'merit.board').rows.find(p=>p.id===lead).points,0)
   const sample=mark({id:'TRY-12'})
@@ -160,6 +160,7 @@ test('跨俱乐部排期按负责人当前授权限制签到，已有记录不�
   const {ids:[other]}=act(admin,'training.schedule',{...schedule,clubId:'C02',date:'2026-12-21'})
   const mark=id=>act(lead,'attendance.sign',{kind:'training',id})
   assert.throws(()=>mark(other),{status:403})
+  act(member,'roster.signup',{kind:'training',id:mine})
   sign('training',mine)
   assert.equal(mark(mine).duplicate,false)
   assert.equal(mark(mine).duplicate,true)
@@ -181,11 +182,16 @@ test('训练签到复用实际点名，按通知及会籍限制，兼容旧入�
   const {ids:[next]}=act(admin,'training.schedule',{...session,date:'2026-12-21',clubId:'C21'})
   act(lead,'notify')
   assert.deepEqual(view().records,[])
+  act(member,'roster.signup',{kind:'training',id:next})
   assert.equal(sign('training',next).record.title,session.title)
+  assert.throws(()=>sign('training',1,fix),/报名/)
+  act(member,'roster.signup',{kind:'training',id:1})
   const initial=sign('training',1,fix)
   assert.equal(initial.record.title,s.training().title)
+  const revision=s.revision()
   assert.deepEqual(sign('training','1'),{duplicate:true,record:initial.record})
   act(member,'checkin')
+  assert.equal(s.revision(),revision)
   assert.throws(()=>act(coach,'checkin'),{status:403})
   assert.deepEqual(view().counts,{activity:0,training:2,daily:0})
   assert.equal(score(),4)
@@ -197,12 +203,12 @@ test('训练签到复用实际点名，按通知及会籍限制，兼容旧入�
   assert.equal(view().counts.training,2)
 })
 
-test('跨会审批按场次当天会籍隔离，导入会籍仅开放有效期内的活动与训练',t=>{
+test('关闭跨队体验后按场次当天会籍隔离，导入会籍仅开放有效期内的活动与训练',t=>{
   const {s,act,sign}=fixture(t)
   const clubId='C02',date='2026-12-18',name='会籍范围测试赛',title='会籍范围专项训练'
   s.seed.role_assignment.find(r=>r.person_id===lead).club_id=clubId
-  const {id}=act(lead,'submit',{...form,clubId,date,name})
-  const {requestId}=act(lead,'training.apply',{title,clubId,date,eventId:'',
+  const {id}=act(lead,'submit',{...form,clubId,date,name,allowTrial:false})
+  const {requestId}=act(lead,'training.apply',{title,clubId,date,eventId:'',allowTrial:false,
     hours:2,weeks:2,venueId:'V01',slot:'18:00–19:30'})
   const mine=()=>snapshot(s,member)
   assert.deepEqual(mine().trainingHub.requests,[])
@@ -218,6 +224,7 @@ test('跨会审批按场次当天会籍隔离，导入会籍仅开放有效期�
   assert.deepEqual(scoped.trainingHub.sessions.map(e=>e.id),[ids[0]])
   assert.equal(act(member,'signup',{id}).status,'已报名')
   sign('activity',id)
+  act(member,'roster.signup',{kind:'training',id:ids[0]})
   sign('training',ids[0])
   assert.throws(()=>sign('training',ids[1]),{status:403})
   assert.deepEqual(mine().attendance.counts,{activity:1,training:1,daily:0})

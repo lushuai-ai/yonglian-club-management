@@ -14,6 +14,7 @@ function fixture(t){
   member('coach.profile.save',{profile,demoMember:'M026'})
   s.run("INSERT INTO daily(person,date) VALUES('M001','2026-12-16'),('M026','2026-12-16')")
   perform(s,{role:'M002',action:'notify'})
+  member('roster.signup',{kind:'training',id:1})
   member('checkin',{sessionId:1})
   member('signup',{id:'TRY-12'})
   return (question,demoMember)=>member('coach.ask',{question,demoMember,external:false})

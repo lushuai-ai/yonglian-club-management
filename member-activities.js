@@ -138,5 +138,5 @@ function separateSampleSeat(s,person,clubId){
     AND NOT EXISTS(SELECT 1 FROM attendance_mark WHERE kind='activity' AND target=? AND person=?)`,
     event.id,person,event.id,person).changes
 }
-const openForTrial=e=>e.status==='报名中'&&(e.isSample||e.allowTrial===true)
+const openForTrial=e=>e.status==='报名中'&&e.allowTrial!==false
 module.exports={samples,seedParticipants,published,publicEvent,belongs,openForTrial,separateSampleSeat}

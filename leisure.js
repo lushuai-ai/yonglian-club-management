@@ -77,14 +77,15 @@ function reservations(s) {
   return s.all('SELECT * FROM leisure_reservations ORDER BY id DESC')
 }
 
-function assertAvailable(s,{venueId,date,slot}) {
+function assertAvailable(s,{venueId,date,slot,days=[date],slots:times=[slot]}) {
   const venue=venues(s).find(v=>v.id===venueId)
   check(venue,'请选择预约场馆')
-  check(typeof date==='string' && /^2026-\d\d-\d\d$/.test(date) &&
-    Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date),'请选择 2026 年的有效日期')
-  check(slots.includes(slot),'请选择预约时段')
-  const busy=schedule(s,reservations(s)).find(r=>r.venueId===venueId && r.date===date && r.slot===slot)
-  if (busy) check(false,'排期冲突，'+venue.name+' '+date+' '+slot+' 已有'+busy.name+'。请选择其他时段。',409)
+  check(Array.isArray(days)&&days.length&&days.every(day=>typeof day==='string' && /^2026-\d\d-\d\d$/.test(day) &&
+    Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day)),'请选择 2026 年的有效日期')
+  check(Array.isArray(times)&&times.length&&times.every(time=>slots.includes(time)),'请选择预约时段')
+  // Read the shared calendar just once for the whole date and time selection.
+  const busy=schedule(s,reservations(s)).find(r=>r.venueId===venueId && days.includes(r.date) && times.includes(r.slot))
+  if (busy) check(false,'排期冲突，'+venue.name+' '+busy.date+' '+busy.slot+' 已有'+busy.name+'。请选择其他时段。',409)
   return venue
 }
 

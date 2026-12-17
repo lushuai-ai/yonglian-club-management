@@ -22,6 +22,7 @@ test('仅负责人可凭排课教练姓名及打卡照片结课，缺失或错�
   assert.throws(()=>finish(),/教练姓名和打卡照片/)
   act(lead,'notify')
   assert.throws(()=>finish({name:'陈老师'}),/打卡照片/)
+  act(member,'roster.signup',{kind:'training',id:1})
   act(member,'checkin')
   assert.throws(()=>training.act(s,{role:teacher,action:'checkin'}),{status:403})
   assert.throws(()=>act(admin,'training.record',{type:'teacher',person:teacher}),{status:403})
@@ -63,6 +64,7 @@ test('仅负责人可凭排课教练姓名及打卡照片结课，缺失或错�
 test('凭证、教练签到和结课在同一事务中，失败后可重新提交',t=>{
   const {s,act,hub}=fixture(t)
   act(lead,'notify')
+  act(member,'roster.signup',{kind:'training',id:1})
   act(member,'checkin')
   s.db.exec("CREATE TRIGGER abort_finish BEFORE UPDATE OF completed ON training BEGIN SELECT RAISE(ABORT,'测试结课失败'); END")
   const finish=()=>act(lead,'training.complete',{sessionId:1,coachProof})
@@ -108,6 +110,7 @@ test('管理员直排仅允许对应俱乐部负责人通知、修改费用和�
   assert.throws(()=>act(member,'checkin',{sessionId}),/通知/)
   act(lead,'training.notify',{sessionId})
   act(lead,'training.cost',{sessionId,venueFee:100})
+  act(member,'roster.signup',{kind:'training',id:sessionId})
   act(member,'checkin',{sessionId})
   finish()
   assert.equal(hub().statements[0].amount,12000)

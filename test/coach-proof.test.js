@@ -18,55 +18,50 @@ function start(t){
   return {s,id,act,upload,view}
 }
 
-test('负责人在活动结束后上传姓名和照片，管理员可核验，会员和匿名状态不返回凭证',t=>{
+test('活动无教练字段，不能上传或读取教练凭证，管理员可直接按实付结算',t=>{
   const {s,id,act,upload,view}=start(t)
-  const coachProof={name:'李老师',image}
-  assert.throws(()=>upload(coachProof),{status:409})
+  const proof={name:'李老师',image}
+  assert.throws(()=>upload(proof),{status:403})
   act('end')
-  for(const role of ['M001','M003','M004']){
-    assert.throws(()=>act('coachProof.event',{coachProof},role),{status:403})
+  for(const role of ['M001','M002','M003','M004']){
+    assert.throws(()=>act('coachProof.event',{coachProof:proof},role),{status:403})
   }
-  for(const proof of [{name:' ',image},{name:'陈老师'},{name:'陈老师',image:'data:image/jpeg;base64,not-a-photo'}]){
-    assert.throws(()=>upload(proof),{status:400})
-  }
-  assert.throws(()=>act('settle',{actual:1000}),/教练/)
-  assert.throws(()=>act('settle',{actual:1000,coachAttended:true}),/教练/)
-  assert.throws(()=>view(),{status:404})
-  const saved=upload(coachProof)
-  assert.equal(saved.name,'李老师')
-  assert.equal(saved.by,'M002')
-  assert.ok(saved.at)
-  for(const role of ['M001',null,'M002','M004']){
-    const event=snapshot(s,role).events.find(e=>e.id===id)
-    assert.deepEqual(event.coachProof,['M002','M004'].includes(role)?saved:undefined)
-    if(!role||role==='M001')assert(!JSON.stringify(event).includes(saved.name))
-    assert(!JSON.stringify(event).includes('base64,'))
-  }
-  assert.deepEqual(view('M004'),{...saved,image})
-  assert.throws(()=>view('M001'),{status:403})
-  assert.throws(()=>act('coachProof.view',{kind:'event',id:'other'}),{status:404})
-  assert.throws(()=>act('settle',{actual:1000,coachAttended:false}),{status:409})
-  act('settle',{actual:1000,coachAttended:true})
-  assert.throws(()=>upload(coachProof),{status:409})
-  act('audit',{approve:false,note:'需核对姓名'},'M004')
-  upload({name:'王老师',image})
-  act('settle',{actual:1100,coachAttended:true})
-  act('audit',{approve:true},'M004')
-  assert.equal(view().name,'王老师')
-  assert.throws(()=>upload(coachProof),{status:409})
-  assert.equal(s.one('select count(*) as n from training_sign').n,0)
-  s.transaction(s.reset)
-  assert.throws(()=>view(),{status:404})
+  assert.throws(()=>act('settle',{actual:1000,coachAttended:true},'M004'),/仅适用于训练/)
+  assert.throws(()=>act('settle',{actual:1000}),{status:403})
+  act('settle',{actual:1000},'M004')
+  const e=s.getOrder(id)
+  assert.equal(e.status,'已结算')
+  assert.equal(e.actual,1000)
+  for(const key of ['coachId','coachName','teachingUnit','coachAttended','coachProof'])assert.ok(!(key in e))
+  assert.throws(()=>view('M004'),/仅适用于训练/)
+  assert.equal(s.one('SELECT COUNT(*) AS n FROM coach_proofs').n,0)
+  assert.equal(s.one('SELECT COUNT(*) AS n FROM training_sign').n,0)
 })
 
-test('明确无教练的普通活动可以结算，旧教练身份无法独立访问',t=>{
-  const {s,act,view}=start(t)
-  const roles=snapshot(s,'M001').roles
-  assert.deepEqual(Object.keys(roles).sort(),['M001','M002','M004'])
+test('旧活动的未指定标记、授课人及照片不再进入活动页面，历史原件不受影响',t=>{
+  const {s,id,act,view}=start(t)
+  const fields=['coachId','coachName','teachingUnit','coachAttended','coachProof']
+  const original=s.getOrder(id)
+  s.save({...original,coachId:null},'M004','旧版审批')
+  assert.ok(!('coachId' in snapshot(s,'M002').events.find(e=>e.id===id)))
+  s.save({...original,coachId:'M003',coachName:'陈老师',teachingUnit:'原授课单位',coachAttended:true},'M004','旧版审批')
+  s.run("INSERT INTO coach_proofs VALUES('event',?,'陈老师',?,'2026-12-01','M002')",id,Buffer.from('legacy'))
+  for(const role of ['M001','M002','M004',null]){
+    const event=snapshot(s,role).events.find(e=>e.id===id)
+    assert.ok(event)
+    for(const key of fields)assert.ok(!(key in event))
+  }
+  for(const role of ['M002','M004'])assert.throws(()=>view(role),/仅适用于训练/)
+  assert.throws(()=>view('M001'),{status:403})
+  act('end')
+  act('settle',{actual:1100},'M004')
+  assert.equal(s.getOrder(id).actual,1100)
+  assert.equal(s.one("SELECT name FROM coach_proofs WHERE kind='event' AND ref=?",id).name,'陈老师')
+})
+
+test('旧教练身份无法独立访问',t=>{
+  const {s,act}=start(t)
+  assert.deepEqual(Object.keys(snapshot(s,'M001').roles).sort(),['M001','M002','M004'])
   assert.throws(()=>snapshot(s,'M003'),{status:403})
   assert.throws(()=>act('local.status',{},'M003'),{status:403})
-  act('end')
-  act('settle',{actual:1000,coachAttended:false})
-  assert.equal(snapshot(s,'M004').events[0].coachAttended,false)
-  assert.throws(()=>view(),{status:404})
 })

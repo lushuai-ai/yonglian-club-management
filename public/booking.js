@@ -1,3 +1,5 @@
+import {trainingDates} from './training-dates.js'
+
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const pageSize=6
 export function choice(name,label,items,value){
@@ -59,42 +61,56 @@ export function bindChoices(form){
     }
   })
 }
-function datesFor(date,weeks){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!date.startsWith('2026-'))return {error:'请先选择 2026 年的日期'}
-  if(date<'2026-07-01')return {error:'训练日期须在 2026 年下半年'}
-  if(!Number.isInteger(weeks)||weeks<1||weeks>12)return {error:'每次可连续排 1–12 周'}
-  const start=Date.parse(date+'T00:00:00Z')
-  const days=Array.from({length:weeks},(_,i)=>new Date(start+i*7*86400000).toISOString().slice(0,10))
-  return days.at(-1)>'2026-12-31'?{error:'训练跨年，请减少周数或调整首场日期'}:{days}
+function trainingRange(form){
+  const start=form.elements.namedItem('date')
+  const end=form.elements.namedItem('endDate')
+  const repeat=form.elements.namedItem('frequency')
+  let previous=start.value
+  return ()=>{
+    const date=start.value
+    // Moving a single session should require only one date selection.
+    if(date&&date!==previous&&(end.value===previous||end.value<date))end.value=date
+    if(date)previous=date
+    end.min=date||start.min
+    if(date===end.value)repeat.value='daily'
+    const range=trainingDates({date,endDate:end.value,frequency:repeat.value})
+    const n=range.days?.length
+    repeat.hidden=!n||date===end.value
+    if(n)repeat.options[1].textContent='每周'+'日一二三四五六'[new Date(date).getUTCDay()]
+    return range
+  }
 }
-export function mountBooking(form,ctx,{venueId,slot,cache={}}){
+export function mountBooking(form,ctx,{venueId,slots=[],cache={}}){
   const host=form.querySelector('[data-booking]')
   bindChoices(form)
   const field=name=>form.querySelector(`[name="${name}"]`)
   const val=name=>field(name)?.value||''
   const {leisure,trainingHub}=ctx.data
-  const rule=(ctx.role==='M004'?'保存排期后锁定场次':'审批通过后锁定场次')+'，按周检查冲突'
+  const getRange=trainingRange(form)
+  const selected=new Set(slots)
+  const count=form.querySelector('[data-count]')
+  const times=form.querySelector('[data-times]')
+  const rule=ctx.role==='M004'?'保存排期后锁定场次':'审批通过后锁定场次'
   const venues=leisure.venues
   const venue=venueId||venues[0]?.id||''
   host.innerHTML=`<div class="bk-caption bk-top"><strong>场地预约</strong>
       <button type="button" data-reload-slots>刷新场次</button>
       ${ctx.role==='M002'?'<button type="button" data-wechat>微信场次 ↗</button>':''}</div>
-    <p class="bk-note">本机排期 · ${rule}。微信小程序需另行确认。</p>
+    <p class="bk-note">本机排期 · 逐场检查冲突，${rule}。微信小程序需另行确认。</p>
     ${choice('venueId','场馆',venues,venue)}
-    <input name="slot" type="hidden" value="${esc(slot)}">
+    <div data-selected hidden></div>
     <div data-slots></div><div data-summary aria-live="polite"></div>`
   const summary=host.querySelector('[data-summary]')
   const grid=host.querySelector('[data-slots]')
   function render(){
-    const id=val('venueId'),chosen=val('slot')
+    const id=val('venueId')
     const focus=grid.contains(document.activeElement)&&document.activeElement.dataset.slot
     const current=venues.find(v=>v.id===id)
-    const {days,error}=datesFor(val('date'),Number(val('weeks')||1))
+    const {days,frequency,error}=getRange()
     const club=val('clubId')
-    const coach=val('useCoach')==='true'?ctx.data.events.find(e=>String(e.id)===val('eventId'))?.coachId:val('coachId')
+    const coach=val('coachId')
     const conflicts=new Map()
-    const slots=leisure.slots
-    if(current&&days)for(const time of slots){
+    if(current&&days)for(const time of leisure.slots){
       for(const day of days){
         const booking=(cache.occupied??leisure.occupied).find(o=>o.venueId===id&&o.date===day&&o.slot===time)
         const session=(cache.sessions??trainingHub.busy??trainingHub.sessions).find(t=>t.date===day&&t.slot===time&&(t.clubId===club||coach&&t.coachId===coach))
@@ -105,19 +121,30 @@ export function mountBooking(form,ctx,{venueId,slot,cache={}}){
         }
       }
     }
-    const valid=!!(current&&days&&slots.includes(chosen)&&!conflicts.has(chosen))
-    const when=days?.length>1?`${days[0]} 至 ${days.at(-1)} · 每周一次，共 ${days.length} 场`:days?.[0]
-    const message=error||(!current?'请选择场馆':conflicts.get(chosen)?.title||
-      (valid?`${current.name} · ${when} · ${chosen}`:'请选择可用时段'))
+    // Keep the whole selection visible after a refresh, even if one time became unavailable.
+    const chosen=leisure.slots.filter(time=>selected.has(time))
+    const conflict=chosen.find(time=>conflicts.has(time))
+    const valid=!!(current&&days&&chosen.length&&!conflict)
+    const when=days?.length>1?`${days[0]} 至 ${days.at(-1)} · ${frequency==='weekly'?'每周':'每天'}`:days?.[0]
+    const total=(days?.length||0)*chosen.length
+    count.textContent=!days?'请选择有效日期':(days.length===1?'单天':days.length+' 天')+' · '+
+      (conflict?'时段冲突':total?'共 '+total+' 场':'待选时段')
+    times.innerHTML=chosen.length?chosen.map(time=>`<span${conflicts.has(time)?' class="tr-conflict"':''}>${esc(time)}</span>`).join(''):'请在下方选择预约时段'
+    host.querySelector('[data-selected]').innerHTML=chosen.map(time=>`<input type="hidden" name="slots" value="${esc(time)}">`).join('')
+    const message=error||(!current?'请选择场馆':conflict?
+      `${conflict} · ${conflicts.get(conflict).title}。请取消冲突时段或调整安排。`:
+      valid?`${current.name} · ${when} · 共 ${total} 场`:'请选择至少一个可用时段')
     host.dataset.ready=String(valid)
     host.dataset.message=message
     summary.textContent=message
-    summary.className='bk-summary'+(valid?' is-ready':error||chosen?' is-error':'')
-    grid.innerHTML=current&&days?`<div class="bk-caption"><strong>预约时段</strong><span>${esc(when)}</span></div>
-      <div class="bk-slots">${slots.map(time=>{
+    summary.className='bk-summary'+(valid?' is-ready':error||conflict?' is-error':'')
+    grid.innerHTML=current&&days?`<div class="bk-caption"><strong>预约时段（可多选）</strong><span>${chosen.length?'已选 '+chosen.length+' 个时段 · ':''}每个时段 1 场</span></div>
+      <div class="bk-slots" role="group" aria-label="预约时段，可多选">${leisure.slots.map(time=>{
         const need=conflicts.get(time)
-        return `<button type="button" data-slot="${esc(time)}" aria-pressed="${time===chosen}" ${need?'disabled title="'+esc(need.title)+'"':''}>
-          ${esc(time)}<small>${esc(need?.label||(chosen===time?'已选择':'可预约'))}</small></button>`
+        const on=selected.has(time)
+        const label=need?(on?'冲突 · 点此取消':need.label):on?'✓ 已选择':'可预约'
+        return `<button type="button" data-slot="${esc(time)}" aria-pressed="${on}" ${need?(on?'class="bk-conflict"':'disabled')+' title="'+esc(need.title)+'"':''}>
+          ${esc(time)}<small>${esc(label)}</small></button>`
       }).join('')}</div>`:''
     if(focus)grid.querySelector(`[data-slot="${focus}"]`)?.focus({preventScroll:true})
   }
@@ -142,15 +169,16 @@ export function mountBooking(form,ctx,{venueId,slot,cache={}}){
   })
   form.addEventListener('input',e=>{
     const target=e.target
-    if(target.name==='venueId')setField(field('slot'),'')
-    if(['venueId','slot','date','weeks','coachId','clubId','eventId','useCoach'].includes(target.name))render()
+    if(['venueId','date','endDate','frequency','coachId','clubId','teachingMode'].includes(target.name))render()
   })
   form.addEventListener('click',async e=>{
     const btn=e.target.closest('button')
     if(!btn||btn.disabled)return
     if(btn.hasAttribute('data-slot')){
-      setField(field('slot'),btn.dataset.slot)
-      grid.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+      const time=btn.dataset.slot
+      if(selected.has(time))selected.delete(time)
+      else selected.add(time)
+      render()
       return
     }
     if(btn===refreshButton)return reload(false)

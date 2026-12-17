@@ -27,15 +27,15 @@ function approveSchedule(act,fields=schedule){
   return act(admin,'training.review',{requestId,approve:true})
 }
 const proposal={name:'合唱交流演出',date:'2026-12-26',lines:[{category:'保险费',amount:1000}]}
-function approvedActivity(act,teaching={coachId:teacher}){
-  const {id}=act(lead,'submit',proposal)
-  act(admin,'review',{id,approve:true,...teaching})
+function approvedActivity(act,fields=proposal){
+  const {id}=act(lead,'submit',fields)
+  act(admin,'review',{id,approve:true})
   return id
 }
 
-test('日常训练忽略自填授课和费用，不同队同一时段可各自训练，无人签到也可直接完成',t=>{
+test('日常自主训练忽略自填教练姓名和费用，不同队同一时段可各自训练，无人签到也可直接完成',t=>{
   const {act,state,store}=fixture(t)
-  const {ids:[sessionId]}=approveSchedule(act,{...schedule,teachingUnit:'自行指定',coachName:'自填姓名'})
+  const {ids:[sessionId]}=approveSchedule(act,{...schedule,coachId:null,coachName:'自填姓名'})
   const request=state().trainingHub.requests[0]
   assert.equal(request.eventId,'')
   assert.equal(request.useCoach,false)
@@ -60,17 +60,21 @@ test('日常训练忽略自填授课和费用，不同队同一时段可各自�
   assert.deepEqual(hub.statements,[])
 })
 
-test('活动授课由已批预算决定，可选课程或不安排教练，已批活动也可以没有授课安排',t=>{
-  const {act,state}=fixture(t)
+test('日常和关联活动的训练均可独立选教练，始终从教练库核对姓名和课程',t=>{
+  const {act,state,store}=fixture(t)
   act(admin,'training.profile',{id:teacher,kind:'内部培养',courses:['合唱排练','发声练习'],rate:12000})
   const eventId=approvedActivity(act)
-  const form={...schedule,eventId,coachId:'伪造教练',teachingUnit:'伪造单位',eventName:'伪造活动',course:undefined,weeks:1}
+  store.save({...store.getOrder(eventId),coachId:'旧教练',teachingUnit:'旧单位'},admin,'旧版活动')
+  const form={...schedule,eventId,coachName:'伪造姓名',eventName:'伪造活动',course:undefined,weeks:1}
   assert.throws(()=>act(lead,'training.apply',{...form,useCoach:'false'}),{status:400})
+  assert.throws(()=>act(lead,'training.apply',{...form,coachId:'无效教练'}),/教练/)
+  assert.throws(()=>act(lead,'training.apply',{...form,teachingUnit:'单位'}),/一项/)
+  for(const teachingUnit of [' ', '某'.repeat(81),'两\n行'])assert.throws(
+    ()=>act(lead,'training.apply',{...form,coachId:null,teachingUnit}),/授课单位/)
   const {ids:[first]}=approveSchedule(act,form)
   const {ids:[second]}=approveSchedule(act,{...form,date:'2026-11-04',course:'发声练习'})
   const {ids:[third]}=approveSchedule(act,{...form,date:'2026-11-05',useCoach:false})
-  const other=approvedActivity(act,{})
-  const {ids:[fourth]}=approveSchedule(act,{...form,date:'2026-11-06',eventId:other})
+  const {ids:[fourth]}=approveSchedule(act,{...form,date:'2026-11-06',eventId:''})
   const {requests,sessions}=state().trainingHub
   const byId=id=>sessions.find(t=>t.id===id)
   for(const item of [requests.find(r=>r.ids.includes(first)),byId(first)]){
@@ -85,24 +89,25 @@ test('活动授课由已批预算决定，可选课程或不安排教练，已�
   assert.equal(byId(second).course,'发声练习')
   assert.equal(byId(third).eventId,eventId)
   assert.equal(byId(third).coachId,null)
-  assert.equal(byId(fourth).eventId,other)
-  assert.equal(byId(fourth).coachId,null)
+  assert.equal(byId(third).teachingUnit,null)
+  assert.equal(byId(fourth).eventId,'')
+  assert.equal(byId(fourth).coachId,teacher)
 })
 
-test('申请仅限本队已批活动，审批复核活动状态及授课安排，异常时整批保留待审',t=>{
+test('申请仅限本队已批活动，审批复核活动状态及教练课程，异常时整批保留待审',t=>{
   const {act,state,store}=fixture(t)
   const apply=eventId=>act(lead,'training.apply',{...schedule,eventId})
   const {id}=act(lead,'submit',proposal)
   for(const eventId of [id,'TRY-12','未找到'])assert.throws(()=>apply(eventId),{status:409})
-  act(admin,'review',{id,approve:true,coachId:teacher})
+  act(admin,'review',{id,approve:true})
   const assignment=store.seed.role_assignment.find(r=>r.person_id===lead)
   assignment.club_id='C02'
   assert.throws(()=>act(lead,'training.apply',{...schedule,clubId:'C02',eventId:id}),{status:403})
   assignment.club_id='C21'
   const {requestId}=apply(id)
   const approve=()=>act(admin,'training.review',{requestId,approve:true})
-  store.save({...store.getOrder(id),coachId:null,coachName:null,teachingUnit:'音乐学校'},admin,'调整授课安排')
-  assert.throws(approve,/授课安排已变更/)
+  act(admin,'training.profile',{id:teacher,kind:'内部培养',courses:['新课程'],rate:12000})
+  assert.throws(approve,/可教课程/)
   act(lead,'end',{id})
   assert.throws(approve,/已结束/)
   assert.throws(()=>apply(id),/已结束/)
@@ -114,9 +119,9 @@ test('申请仅限本队已批活动，审批复核活动状态及授课安排�
 test('授课单位必须凭实际教练姓名和打卡照片结课，保留凭证且不生成个人月结',t=>{
   const {act,store}=fixture(t)
   const teachingUnit='文体中心'
-  const eventId=approvedActivity(act,{teachingUnit})
-  const {ids:[sessionId,empty]}=approveSchedule(act,{...schedule,eventId})
+  const {ids:[sessionId,empty]}=approveSchedule(act,{...schedule,coachId:null,teachingUnit})
   const finish=coachProof=>act(lead,'training.complete',{sessionId,coachProof})
+  act(member,'roster.signup',{kind:'training',id:sessionId})
   act(member,'checkin',{sessionId})
   for(const proof of [undefined,{image},{name:'李老师'},{name:'李老师',image:'伪造照片'}]){
     assert.throws(()=>finish(proof),{status:400})
@@ -136,6 +141,76 @@ test('授课单位必须凭实际教练姓名和打卡照片结课，保留凭�
   assert.ok(session.completed&&!session.teacher)
   assert.deepEqual(hub.statements,[])
   assert.deepEqual(session.signs.map(s=>s.type),['member'])
+})
+
+test('负责人训练申请仅保留申请和记录，独立排期直接显示场次，其他身份仍按原范围访问',async()=>{
+  const {trainingMenu}=await import('../public/training.js')
+  assert.deepEqual(trainingMenu({role:lead},'trainingApply'),{title:'训练申请',initial:'apply',choices:['apply','requests']})
+  assert.deepEqual(trainingMenu({role:lead},'sessions'),{title:'训练排期',initial:'list',choices:[]})
+  assert.deepEqual(trainingMenu({role:member},'sessions').choices,['list'])
+  assert.deepEqual(trainingMenu({role:admin},'sessions').choices,['list','stats','requests','schedule'])
+  assert.equal(trainingMenu({role:admin},'trainingReview').initial,'requests')
+  assert.deepEqual(trainingMenu({role:admin,official:true},'sessions').choices,['stats'])
+})
+
+test('负责人在排期按场次直接查名单、签到、取消和结课，管理员保留单场成本表单',async t=>{
+  const {openTraining}=await import('../public/training.js')
+  const {act,store}=fixture(t)
+  const {ids:[approved]}=approveSchedule(act,{...schedule,coachId:null})
+  const {ids:[direct]}=act(admin,'training.schedule',{...schedule,date:'2026-12-09',weeks:1,notify:false})
+  act(lead,'notify')
+  act(member,'roster.signup',{kind:'training',id:approved})
+  const original=global.document
+  t.after(()=>{if(original)global.document=original;else delete global.document})
+  function panel(role){
+    const clicks=[]
+    const dialog={
+      classList:{toggle(){}},setAttribute(){},showModal(){},
+      querySelector:key=>key==='.tr-body'?{scrollTop:0}:null,
+      addEventListener:(type,fn)=>{if(type==='click')clicks.push(fn)}
+    }
+    global.document={createElement:()=>dialog,body:{append(){}}}
+    openTraining({role,data:snapshot(store,role),esc:String,money:n=>String(n/100)},'sessions')
+    return {dialog,async click(tr,id){
+      for(const fn of clicks)await fn({target:{closest:key=>key==='[data-tr]'?{dataset:{tr,id}}:null}})
+    }}
+  }
+  const leader=panel(lead)
+  const quick=(list,id)=>{
+    const session=list.dialog.innerHTML.split(`data-session-id="${id}"`)[1].split('</section>')[0]
+    return session.split('class="tr-actions tr-quick">')[1].replaceAll('<wbr>','')
+  }
+  assert.match(quick(leader,1),/查看报名名单[\s\S]*训练签到[\s\S]*取消本场训练[\s\S]*结束训练并提交凭证/)
+  assert.match(quick(leader,approved),/>结束训练<\/button>/)
+  assert.match(quick(leader,direct),/发送通知/)
+  assert.doesNotMatch(quick(leader,direct),/训练签到/)
+  const fees=/费用|成本|场地费|指导费|data-form="cost"|¥/
+  assert.doesNotMatch(leader.dialog.innerHTML,fees)
+  for(const id of [1,approved,direct]){
+    const controls=quick(leader,id)
+    assert.ok(controls.includes(`data-roster-id="${id}"`))
+    assert.deepEqual([...controls.matchAll(/data-tr="(\w+)"[^>]*data-id="(\d+)"/g)].map(m=>[m[1],Number(m[2])]),
+      [[id===direct?'notify':'checkin',id],['cancel',id],['complete',id]])
+    assert.match(leader.dialog.innerHTML,new RegExp('data-tr="detail"[^>]*data-id="'+id+'"'))
+    await leader.click('detail',id)
+    assert.doesNotMatch(leader.dialog.innerHTML,fees)
+    assert.match(leader.dialog.innerHTML,/查看报名名单/)
+    assert.match(leader.dialog.innerHTML,/到场签到/)
+    if(id===approved)assert.match(leader.dialog.innerHTML,/已报名<\/small><strong>1<\/strong>/)
+    if(id===direct)assert.match(leader.dialog.innerHTML,/发送通知/)
+    await leader.click('back')
+  }
+  act(lead,'training.complete',{sessionId:1,coachProof:{name:'陈老师',image}})
+  act(lead,'training.cancel',{sessionId:approved})
+  const updated=panel(lead)
+  assert.match(quick(updated,1),/查看打卡照片/)
+  assert.doesNotMatch(quick(updated,1),/训练签到|取消本场训练|结束训练/)
+  assert.ok(updated.dialog.innerHTML.includes(`data-cancelled-id="${approved}"`))
+  assert.ok(!updated.dialog.innerHTML.includes(`data-session-id="${approved}"`))
+  const manager=panel(admin)
+  assert.doesNotMatch(manager.dialog.innerHTML,/tr-quick|取消本场训练/)
+  await manager.click('detail',direct)
+  assert.match(manager.dialog.innerHTML,/本场成本[\s\S]*场地费[\s\S]*指导费[\s\S]*其他费用[\s\S]*保存成本/)
 })
 
 test('训练申请与直接排期分权，申请待审不占位，审核发布按俱乐部通知所有场次',t=>{
@@ -167,6 +242,18 @@ test('训练申请与直接排期分权，申请待审不占位，审核发布�
   store.transaction(store.reset)
   assert.equal(state().trainingHub.requests.length,0)
 })
+test('训练申请关闭体验后，退回重提和审批发布均保留选择，负责人可以只开放其中一场',t=>{
+  const {act,store}=fixture(t)
+  const {requestId}=act(lead,'training.apply',{...schedule,allowTrial:false})
+  act(admin,'training.review',{requestId,approve:false,note:'修改训练名称'})
+  act(lead,'training.apply',{...schedule,requestId,title:'合唱分组练习'})
+  const {ids}=act(admin,'training.review',{requestId,approve:true})
+  const visible=()=>snapshot(store,member,'M026').trainingHub.sessions.filter(r=>ids.includes(r.id)).map(r=>r.id)
+  assert.equal(ids.length,2)
+  assert.deepEqual(visible(),[])
+  act(lead,'training.trial',{sessionId:ids[1],allowTrial:true})
+  assert.deepEqual(visible(),[ids[1]])
+})
 test('退回后保留原因，修改再提交校验版本，审批时场地已占用不产生部分场次',t=>{
   const {act,state,store}=fixture(t)
   const {requestId}=act(lead,'training.apply',schedule)
@@ -192,20 +279,45 @@ test('退回后保留原因，修改再提交校验版本，审批时场地已�
 })
 
 test('台账和匿名档案合并，不将证书、多人授课及训练课时互相转记',t=>{
-  const {state}=fixture(t)
+  const {state,store}=fixture(t)
   const {trainingHub:h,official}=state()
   assert.equal(h.coaches.filter(c=>c.active).length,1)
   assert.equal(h.coaches.flatMap(c=>c.certificates).length,36)
-  assert.equal(h.lessons.length,12)
-  assert.equal(h.lessons.reduce((a,r)=>a+r.hours,0),105)
+  assert.equal(h.lessons,undefined)
+  const {outreach}=snapshot(store,admin)
+  assert.equal(outreach.length,12)
+  assert.equal(outreach.reduce((a,r)=>a+r.teachingHours,0),105)
   assert.equal(h.history.length,12)
   assert.equal(h.statements.length,0)
   assert.equal(official.cost,null)
   assert.equal(official.hours,142)
 })
+test('教练档案不再使用年度目标，编辑类型、课程和费率时保留旧库原值',t=>{
+  const {store,act,state}=fixture(t)
+  function checkProfiles(){
+    const {coach,trainingHub}=state()
+    for(const profile of [coach,...trainingHub.coaches]){
+      assert.ok(!Object.hasOwn(profile,'targetSessions'))
+      assert.ok(!Object.hasOwn(profile,'targetHours'))
+    }
+    return trainingHub.coaches.find(c=>c.id===teacher)
+  }
+  checkProfiles()
+  const savedTargets=()=>({...store.one('SELECT targetSessions,targetHours FROM training_staff WHERE id=?',teacher)})
+  act(admin,'training.profile',{id:teacher,kind:'内部培养',courses:['合唱排练'],rate:12000,targetSessions:-1,targetHours:'无效'})
+  assert.deepEqual(savedTargets(),{targetSessions:null,targetHours:null})
+  store.run('UPDATE training_staff SET targetSessions=12,targetHours=24 WHERE id=?',teacher)
+  act(admin,'training.profile',{id:teacher,kind:'外聘',courses:['发声练习'],rate:13000})
+  assert.deepEqual(savedTargets(),{targetSessions:12,targetHours:24})
+  const coach=checkProfiles()
+  assert.equal(coach.kind,'外聘')
+  assert.deepEqual(coach.courses,['发声练习'])
+  assert.equal(coach.rate,13000)
+})
 test('升级旧排期表保留已有场次和旧申请，新增无教练场次仍受场地限制',t=>{
   const {store,act,state}=fixture(t)
   const {ids:[sessionId]}=act(admin,'training.schedule',{...schedule,weeks:1})
+  act(member,'roster.signup',{kind:'training',id:sessionId})
   act(member,'checkin',{sessionId})
   const before=state().trainingHub.sessions
   const oldSchema=store.one("SELECT sql FROM sqlite_master WHERE name='training_sessions'").sql
@@ -228,7 +340,7 @@ test('升级旧排期表保留已有场次和旧申请，新增无教练场次�
   assert.equal(legacy.coachId,teacher)
   assert.equal(legacy.cost,44000)
   assert.throws(()=>approveSchedule(act),{status:409})
-  const daily=approveSchedule(act,{...schedule,weeks:1,date:'2026-11-05'})
+  const daily=approveSchedule(act,{...schedule,weeks:1,date:'2026-11-05',coachId:null})
   assert.equal(state().trainingHub.sessions.find(t=>t.id===daily.ids[0]).coachId,null)
 })
 test('旧库周四训练补齐签到快照，重复初始化不增加记录，恢复样本清空新增记录',t=>{
@@ -238,6 +350,10 @@ test('旧库周四训练补齐签到快照，重复初始化不增加记录，�
   training.init(store)
   const hub=state().trainingHub
   assert.equal(hub.sessions[0].signs.length,2)
+  assert.equal(hub.sessions[0].signupCount,0)
+  const roll=act(lead,'roster.view',{kind:'training',id:1})
+  assert.equal(roll.registered,0)
+  assert.equal(roll.attended,1)
   assert.equal(hub.statements[0].amount,24000)
   assert.equal(state().stats.choir.attendances,611)
   approveSchedule(act)
@@ -274,6 +390,7 @@ test('签到按场次去重，保留当时费率，月结仅核算已完成课�
   const {ids}=approveSchedule(act,{...schedule,eventId})
   act(admin,'training.cost',{sessionId:ids[0],venueFee:20000,instructionFee:24000,otherCost:0})
   const sign=sessionId=>{
+    act(member,'roster.signup',{kind:'training',id:sessionId})
     act(member,'checkin',{sessionId})
     act(member,'checkin',{sessionId})
     assert.throws(()=>act(teacher,'checkin',{sessionId}),{status:403})
@@ -285,7 +402,7 @@ test('签到按场次去重，保留当时费率，月结仅核算已完成课�
   const complete=sessionId=>act(lead,'complete',{sessionId,coachProof:{name:'陈老师',image}})
   complete(ids[0])
   assert.throws(()=>complete(ids[0]),{status:409})
-  act(admin,'training.profile',{id:teacher,kind:'内部培养',courses:['合唱排练'],rate:13000,targetHours:4,targetSessions:2})
+  act(admin,'training.profile',{id:teacher,kind:'内部培养',courses:['合唱排练'],rate:13000})
   const interim=state().trainingHub.statements[0]
   assert.equal(interim.amount,24000)
   assert.throws(()=>confirm(interim),/未完成/)
@@ -306,6 +423,30 @@ test('签到按场次去重，保留当时费率，月结仅核算已完成课�
   assert.equal(after.coach.completedHours,4)
   assert.equal(after.coach.completedSessions,2)
   assert.deepEqual(after.official,official)
+})
+test('同月同名活动和日常授课逐场区分，核对课时费不重复占用活动预算',t=>{
+  const {act,store}=fixture(t)
+  const form={...proposal,lines:[{category:'课时费',amount:24000}]}
+  const first=approvedActivity(act,form),second=approvedActivity(act,form)
+  for(const [eventId,date] of [[first,'2026-11-03'],[second,'2026-11-04'],['','2026-11-05']]){
+    const {ids:[sessionId]}=approveSchedule(act,{...schedule,weeks:1,eventId,date,eventName:'自填名称'})
+    act(lead,'training.complete',{sessionId,coachProof:{name:'陈老师',image}})
+  }
+  const {trainingHub,stats}=snapshot(store,admin)
+  assert.equal(trainingHub.statements.length,1)
+  const {lines,period,person,lineIds,amount}=trainingHub.statements[0]
+  assert.deepEqual(lines.map(l=>[l.clubId,l.eventId,l.eventName,l.fee]),[
+    [schedule.clubId,first,form.name,24000],[schedule.clubId,second,form.name,24000],[schedule.clubId,'','',24000]
+  ])
+  assert.equal(amount,72000)
+  act(lead,'end',{id:first})
+  act(admin,'settle',{id:first,actuals:[lines[0].fee]})
+  act(admin,'training.confirm',{period,person,lineIds})
+  const after=snapshot(store,admin)
+  assert.equal(after.stats.reserved,stats.reserved-24000)
+  assert.equal(after.stats.spent,stats.spent+24000)
+  assert.deepEqual(after.trainingHub.statements[0].lines,lines)
+  for(const role of [lead,member])assert.deepEqual(snapshot(store,role).trainingHub.statements,[])
 })
 test('管理员排课和补录会员，负责人提交外聘教练凭证，未知成本与零成本分开',t=>{
   const {act,state,store}=fixture(t)
@@ -346,6 +487,7 @@ test('新排期、签到费率、成本与确认月结重开数据库后保留',
   const {requestId}=perform(s,{...schedule,eventId,role:lead,action:'training.apply',weeks:1})
   const {ids:[sessionId]}=perform(s,{role:admin,action:'training.review',requestId,approve:true})
   perform(s,{role:admin,action:'training.cost',sessionId,venueFee:20000,instructionFee:24000,otherCost:0})
+  perform(s,{role:member,action:'roster.signup',kind:'training',id:sessionId})
   perform(s,{role:member,action:'checkin',sessionId})
   perform(s,{role:lead,action:'complete',sessionId,coachProof:{name:'陈老师',image}})
   const {period,lineIds,person}=training.info(s).trainingHub.statements[0]

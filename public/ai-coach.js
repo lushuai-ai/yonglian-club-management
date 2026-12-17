@@ -68,9 +68,9 @@ function pickCard(ctx,item,states){
   const badge=trial?'未加入':training?'已加入 · 训练':'已加入'
   const day='周'+'日一二三四五六'[new Date(date).getUTCDay()]
   const art=activityArt({name:title},clubName)
-  const action=training?`data-module="sessions" data-session="${esc(id)}"`:`data-go="detail" data-id="${esc(id)}"`
-  const signup=training?`data-roster-action="signup" data-kind="training" data-roster-id="${esc(id)}"`:`data-do="signup" data-id="${esc(id)}"`
-  const label=status==='可候补'?'加入候补':training?'报名训练':trial?'报名体验':'立即报名'
+  const action=`data-go="${training?'trainingDetail':'detail'}" data-id="${esc(id)}"`
+  const signup=training?`data-roster-action="signup" data-kind="training" data-roster-id="${esc(id)}" ${trial?'data-trial':''}`:`data-do="signup" data-id="${esc(id)}"`
+  const label=status==='可候补'?'加入候补':trial?'报名体验':training?'报名训练':'立即报名'
   return `<article class="ac-pick" data-scope="${trial?'trial':'joined'}">
     <div class="ac-pick-head"><span class="ac-art">${art}</span><div>
       <small>${esc(clubName)} · ${badge}</small><h3>${esc(title)}</h3>

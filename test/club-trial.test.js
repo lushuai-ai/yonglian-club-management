@@ -18,9 +18,21 @@ function fixture(t){
   return {s,run,member,view,submit}
 }
 
+test('活动默认开放体验，退回重提保留明确关闭的范围',t=>{
+  const {run,view,submit}=fixture(t)
+  const id=submit(),closed=submit(false,{name:'队内专场'})
+  run('M004','review',{id:closed,approve:false,note:'调整内容'})
+  submit(undefined,{id:closed,name:'队内专场修订'})
+  for(const oid of [id,closed])run('M004','review',{id:oid,approve:true})
+  assert.ok(view().otherActivities.some(e=>e.id===id))
+  assert.ok(!view().otherActivities.some(e=>e.id===closed))
+})
+
 test('跨俱乐部开放活动经审核才展示，正式报名权限与体验入口分离',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-21T12:00:00+08:00'))
   const {s,run,member,view,submit}=fixture(t)
-  const {discovery,reminders,availableActivities}=await import('../public/member.js')
+  const {discovery,reminders}=await import('../public/member.js')
+  const {targets}=await import('../public/attendance.js')
   const ctx=()=>({data:view(),role:'M001',esc:String})
   const id=submit(true),privateId=submit(false,{name:'队内专场'})
   const other=()=>view().otherActivities.find(e=>e.id===id)
@@ -34,7 +46,7 @@ test('跨俱乐部开放活动经审核才展示，正式报名权限与体验�
   assert.throws(()=>run('M003','signup',{id,trial:true}),{status:403})
   assert.equal(other().outsideClub,true)
   for(const key of ['plan','lines','attendees','handler','logs','budget'])assert.ok(!(key in other()))
-  assert.ok(!availableActivities(ctx()).some(e=>e.id===id))
+  assert.ok(!targets(ctx()).some(e=>e.id===id))
   const page=discovery(ctx(),{club:'C21'})
   assert.match(page,/我所在俱乐部的近期活动/)
   assert.match(page,/其他俱乐部的活动/)
@@ -68,7 +80,7 @@ test('跨队与本队共用名额，候补递补后可签到，正式活动结�
   const visible=view().otherActivities.find(e=>e.id===id)
   assert.deepEqual(visible.signups[0],{status:'已报名'})
   member('cancel',{id,demoMember:local})
-  assert.equal(target().requiresSignup,undefined)
+  assert.equal(target().key,'activity:'+id)
   sign()
   assert.equal(target().signed,true)
   assert.throws(()=>member('cancel',{id}),{status:409})
@@ -80,6 +92,7 @@ test('跨队与本队共用名额，候补递补后可签到，正式活动结�
 })
 
 test('体验与入会独立，审核通过后保留提醒且活动归队，训练按会籍开放',async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-17T12:00:00+08:00'))
   const {run,member,view,submit}=fixture(t)
   const {reminders,discovery}=await import('../public/member.js')
   const ctx=()=>({data:view(),role:'M001',esc:String})
@@ -87,7 +100,7 @@ test('体验与入会独立，审核通过后保留提醒且活动归队，训�
   const privateId=submit(false,{name:'队内专场'})
   run('M004','review',{id:privateId,approve:true})
   const {ids:[lesson]}=run('M004','training.schedule',{title:'队内训练',course:'合唱排练',coachId:'M003',
-    date:'2026-12-28',slot:'10:30–12:00',clubId,hours:2,weeks:1,venueId:'V01',notify:true})
+    date:'2026-12-28',slot:'10:30–12:00',clubId,hours:2,weeks:1,venueId:'V01',notify:true,allowTrial:false})
   member('signup',{id,trial:true})
   member('clubJoin.apply',{clubId})
   const request=view().clubJoin.requests.find(r=>r.clubId===clubId)

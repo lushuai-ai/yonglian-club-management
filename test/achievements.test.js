@@ -7,6 +7,7 @@ const {perform}=require('../actions')
 const {snapshot}=require('../state')
 
 test('已结算活动关联一项荣誉和两篇报道，按来源筛选，恢复时级联清理', t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-17T18:30:00+08:00'))
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
   const leader='M002', admin='M004', date='2026-12-24'
@@ -17,8 +18,7 @@ test('已结算活动关联一项荣誉和两篇报道，按来源筛选，恢�
   assert.throws(()=>record(award),{status:409})
   perform(s,{role:admin,action:'review',id,approve:true})
   perform(s,{role:leader,action:'end',id})
-  perform(s,{role:leader,action:'settle',id,actual:30_000,coachAttended:false})
-  perform(s,{role:admin,action:'audit',id,approve:true})
+  perform(s,{role:admin,action:'settle',id,actual:30_000,coachAttended:false})
   const before=snapshot(s)
   assert.throws(()=>record(award,admin),{status:403})
   assert.throws(()=>record({...award,id:'TRY-12'}),{status:404})
