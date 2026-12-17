@@ -87,3 +87,7 @@ test('通话：转发声音，用工具查活动，不会自己报名，别的�
   if(shown.options.length)assert.ok(state.showcase.every(e=>!e.signups.some(x=>x.id==='M001')))
   page.close()
 })
+test('报时间用口语，半点和分钟都不丢',()=>{
+  const {spoken}=require('../coach-call')
+  for(const [a,b] of [['18:30','晚上六点半'],['07:00','上午七点'],['12:05','中午十二点零五分'],['14:45','下午两点四十五分'],['10:20','上午十点二十分'],['21:00','晚上九点']])assert.equal(spoken('周五 '+a+'，开始'),'周五 '+b+'，开始')
+})

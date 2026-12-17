@@ -27,16 +27,22 @@ function charge(s,usage){
 }
 const tool=(name,description,properties={},required=[])=>({type:'function',name,description,parameters:{type:'object',properties,required}})
 const tools=[
-  tool('find_activity','会员想报名、想找活动、问哪天有活动时调用',{text:{type:'string',description:'会员的原话'}},['text']),
+  tool('find_activity','只在会员明说想报名、取消、找活动，或问哪天有活动时调用。问动作、打招呼、闲聊都不要调用',{text:{type:'string',description:'会员的原话'}},['text']),
   tool('open_camera','会员想让你看动作时调用，屏幕会弹出拍摄按钮')
 ]
+// 18:30 换成「晚上六点半」，直接给数字时模型会省掉半点。
+const spoken=text=>text.replace(/(\d{1,2}):(\d{2})/g,(_,h,m)=>{
+  h=Number(h);m=Number(m)
+  const n='零一二三四五六七八九十'.split(''),say=x=>x<=10?n[x]:x<20?'十'+(x%10?n[x%10]:''):n[Math.floor(x/10)]+'十'+(x%10?n[x%10]:'')
+  return (h<6?'凌晨':h<12?'上午':h===12?'中午':h<18?'下午':'晚上')+(h===2||h===14?'两':say(h>12?h-12:h))+'点'+(m===30?'半':m?(m<10?'零':'')+say(m)+'分':'')
+})
 function run(s,person,role,name,args,show){
   if(name==='open_camera'){show({card:'camera'});return {提示:'屏幕上有拍摄按钮，请他侧面拍三到五秒'}}
   if(name==='find_activity'){
     if(role!=='M001')return {提示:'负责人身份不能报名，请切换到会员'}
     const r=require('./voice').direct(s,String(args.text||'').slice(0,200),person)
     show({card:'activity',...r})
-    return {结果:r.say,提示:['signup','cancel'].includes(r.intent)?'屏幕上有按钮，请他自己点确认。不要说已经报好了':''}
+    return {结果:spoken(r.say),时间要求:'几点几分照结果原样说，不能省',提示:['signup','cancel'].includes(r.intent)?'屏幕上有按钮，请他自己点确认。不要说已经报好了':''}
   }
   return {错误:'没有这个功能'}
 }
@@ -120,4 +126,4 @@ function upgrade(s,req,socket){
     }
   })
 }
-module.exports={upgrade,settings,budget,run,tools}
+module.exports={upgrade,settings,budget,run,spoken,tools}
