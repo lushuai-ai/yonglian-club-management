@@ -27,24 +27,10 @@ function charge(s,usage){
 }
 const tool=(name,description,properties={},required=[])=>({type:'function',name,description,parameters:{type:'object',properties,required}})
 const tools=[
-  tool('save_profile','会员说到年龄、打过没有、一周能练几次、哪里不舒服、想练什么时，马上保存。只填他说过的，没说的不要填。明确说没有不舒服时 discomfort 填空数组。返回还缺什么，或者算好的计划。',{
-    age:{type:'integer'},level:{type:'string',enum:coach.levels},times:{type:'integer',description:'一周几次'},
-    discomfort:{type:'array',items:{type:'string',enum:coach.aches}},sport:{type:'string',enum:coach.sports.map(x=>x.name)}}),
-  tool('show_plan','会员问练多久、练什么、计划时调用，返回计划并显示在屏幕上'),
   tool('find_activity','会员想报名、想找活动、问哪天有活动时调用',{text:{type:'string',description:'会员的原话'}},['text']),
   tool('open_camera','会员想让你看动作时调用，屏幕会弹出拍摄按钮')
 ]
 function run(s,person,role,name,args,show){
-  if(name==='save_profile'){
-    const r=s.transaction(()=>coach.save(s,person,args))
-    show({card:'plan',...r})
-    return r.plan?{已保存:true,计划:say(r.plan)}:{已保存:true,还缺:r.missing,提示:'一次只问一项'}
-  }
-  if(name==='show_plan'){
-    const r=coach.view(coach.get(s,person))
-    show({card:'plan',...r})
-    return r.plan?{计划:say(r.plan)}:{还缺:r.missing,提示:'先问清楚，一次只问一项'}
-  }
   if(name==='open_camera'){show({card:'camera'});return {提示:'屏幕上有拍摄按钮，请他侧面拍三到五秒'}}
   if(name==='find_activity'){
     if(role!=='M001')return {提示:'负责人身份不能报名，请切换到会员'}
@@ -54,8 +40,6 @@ function run(s,person,role,name,args,show){
   }
   return {错误:'没有这个功能'}
 }
-const say=p=>`${p.sport}，每次 ${p.minutes} 分钟，一周 ${p.times} 次。${p.why.join('；')}。${p.extra?'想练够每周一百五十分钟，再加 '+p.extra.minutes+' 分钟'+p.extra.sport+'。':''}${p.note}`
-
 function upgrade(s,req,socket){
   const refuse=code=>socket.end('HTTP/1.1 '+code+'\r\nConnection: close\r\n\r\n')
   const host=req.headers.host||'',url=URL.parse(req.url,'http://'+host)
@@ -70,7 +54,6 @@ function upgrade(s,req,socket){
   if(!page)return
   calls.get(person)?.()
   const tell=o=>page.send(JSON.stringify(o))
-  const {plan,missing}=coach.view(coach.get(s,person))
   const cloud=new WebSocket(config.url,config.key?{headers:{Authorization:'Bearer '+config.key}}:{})
   const up=o=>{if(cloud.readyState===1)cloud.send(JSON.stringify(o))}
   let ready=false,jobs=[],last=Date.now(),ended=false
@@ -91,7 +74,7 @@ function upgrade(s,req,socket){
     ...(process.env.YL_CALL_VOICE?{voice:process.env.YL_CALL_VOICE}:{}),input_audio_transcription:{model:'qwen-audio-3.1-asr-flash'},
     turn_detection:{type:'server_vad',threshold:0.5,silence_duration_ms:700},
     tools:require('./model').settings(s)?tools:tools.filter(x=>x.name!=='open_camera'),tool_choice:'auto',
-    instructions:coach.persona(plan,missing)+'\n今天是 '+dateCN().slice(0,10)+'。会员说到个人情况就用 save_profile 存下来。没计划时，先回答他的问题，再顺口问一项缺的。听不清就请他再说一遍。'}})
+    instructions:coach.persona()+'\n今天是 '+dateCN().slice(0,10)+'。听不清就请他再说一遍。'}})
   cloud.onmessage=({data})=>{
     if(ended)return
     let m

@@ -8,43 +8,17 @@ const {perform}=require('../actions')
 const coach=require('../coach')
 const {accept}=require('../ws')
 for(const k of ['MODEL','CALL'])for(const x of ['URL','NAME','KEY'])delete process.env['YL_'+k+'_'+x]
-const base={age:52,level:'刚学',times:2,discomfort:[]}
 
-test('时长由规则定：基础、年龄、不适都会减量，缺项不给计划',()=>{
-  const p=x=>coach.plan({...base,...x})
-  assert.equal(coach.plan({age:52}),null)
-  assert.deepEqual([p().minutes,p().times,p().weekly],[40,2,80])
-  assert.deepEqual(p().extra,{sport:'游泳',minutes:70})
-  assert.equal(p({level:'能对拉'}).minutes,60)
-  assert.equal(p({level:'常打比赛',age:72}).minutes,40)
-  assert.equal(p({level:'常打比赛',age:65}).minutes,60)
-  assert.equal(p({level:'能对拉',discomfort:['膝盖']}).minutes,30)
-  assert.equal(p({times:6}).times,3)
-  assert.equal(p({discomfort:['肩膀']}).extra.sport,'快走')
-  const heart=p({level:'常打比赛',discomfort:['心脏或血压','膝盖']})
-  assert.ok(heart.consult&&heart.sport==='散步'&&heart.minutes===20)
-  for(const age of [10,30,60,80])for(const level of coach.levels)for(const discomfort of [[],['膝盖'],['心脏或血压']]){
-    const r=p({age,level,discomfort})
-    assert.equal(r.parts.reduce((n,[,m])=>n+m,0),r.minutes)
-    assert.ok(r.parts.every(([,m])=>m>0))
-  }
-})
-test('档案只收认得的内容，分次补齐，本人可删，恢复样本时清空',async t=>{
+test('旧的个人情况表会被清掉，只有会员和负责人能用',async t=>{
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
-  const act=(action,x={},role='M001')=>perform(s,{role,action,...x})
-  let r=await act('coach.save',{profile:{age:52,level:'高手',times:99,note:'<b>',discomfort:['膝盖有点疼','没有']}})
-  assert.deepEqual(r.profile,{age:52,discomfort:['膝盖']})
-  assert.deepEqual(r.missing,['打过没有','一周能练几次'])
-  r=await act('coach.save',{profile:{level:'刚学',times:2}})
-  assert.equal(r.plan.minutes,30)
-  assert.deepEqual((await act('coach.home',{},'M002')).profile,{})
-  await assert.rejects(async()=>act('coach.home',{},'M004'),{status:403})
-  await act('coach.forget')
-  assert.deepEqual((await act('coach.home')).profile,{})
-  await act('coach.save',{profile:base})
-  s.transaction(s.reset)
-  assert.deepEqual((await act('coach.home')).profile,{})
+  s.db.exec('CREATE TABLE coach_profile(person TEXT)')
+  coach.init(s)
+  assert.equal(s.one("SELECT count(*) n FROM sqlite_master WHERE name='coach_profile'").n,0)
+  for(const role of ['M001','M002'])assert.equal((await perform(s,{role,action:'coach.home'})).call.on,false)
+  for(const role of ['M003','M004'])await assert.rejects(async()=>perform(s,{role,action:'coach.home'}),{status:403})
+  for(const action of ['coach.save','coach.forget'])await assert.rejects(async()=>perform(s,{role:'M001',action}),/未知/)
+  assert.match(coach.persona(),/不安排练习计划.*不要给数字/)
 })
 test('看动作：四项固定，看不清就不给结论',async t=>{
   const s=openStore(':memory:')
@@ -61,7 +35,7 @@ test('看动作：四项固定，看不清就不给结论',async t=>{
   assert.equal(b.fix,'')
 })
 // 用同一套 ws 代码假扮云端，走完整通话。
-test('通话：转发声音，工具存档案和查活动，不会自己报名，别的站点连不上',async t=>{
+test('通话：转发声音，用工具查活动，不会自己报名，别的站点连不上',async t=>{
   const heard=[];let cloud
   const fake=http.createServer()
   fake.on('upgrade',(req,socket)=>{
@@ -91,11 +65,9 @@ test('通话：转发声音，工具存档案和查活动，不会自己报名�
   assert.ok((await until(()=>got.find(Buffer.isBuffer))).equals(big))
   const use=(name,args)=>{cloud.send(JSON.stringify({type:'response.function_call_arguments.done',call_id:name,name,arguments:JSON.stringify(args)}));cloud.send(JSON.stringify({type:'response.done'}))}
   const result=async name=>JSON.parse((await until(()=>heard.find(m=>m.item?.call_id===name))).item.output)
-  use('save_profile',{age:52,level:'刚学',times:2,discomfort:['膝盖']})
-  assert.match((await result('save_profile')).计划,/网球，每次 30 分钟，一周 2 次/)
-  assert.ok(got.find(m=>m.card==='plan').plan)
   use('find_activity',{text:'我想报名唱歌'})
-  await result('find_activity')
+  assert.ok((await result('find_activity')).结果)
+  assert.deepEqual(heard[0].session.tools.map(x=>x.name),['find_activity'])
   const state=await (await fetch('http://'+host+'/api/state?role=M001')).json()
   const shown=got.find(m=>m.card==='activity')
   // 记账：第一句带用量，第二句没给用量按两分钱记。超过上限就挂断，当天不再接通。
@@ -104,8 +76,8 @@ test('通话：转发声音，工具存档案和查活动，不会自己报名�
   let money
   for(let i=0;i<50&&!(money=(await home()).call).spent;i++);
   assert.deepEqual([money.on,money.limit],[true,3])
-  assert.equal(money.spent,Math.round((.04+.003+.006+.0006+.0064)*1000)/1000)
-  process.env.YL_CALL_BUDGET='0.06'
+  assert.equal(money.spent,Math.round((.02+.003+.006+.0006+.0064)*1000)/1000)
+  process.env.YL_CALL_BUDGET='0.05'
   t.after(()=>delete process.env.YL_CALL_BUDGET)
   cloud.send(JSON.stringify({type:'response.done'}))
   assert.match((await until(()=>got.find(m=>m.t==='end'))).reason,/额度用完/)

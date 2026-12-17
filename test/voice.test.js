@@ -5,7 +5,7 @@ const {openStore}=require('../store')
 const {perform}=require('../actions')
 const {understand,days}=require('../voice')
 const today='2026-12-17',member='M001'
-for(const kind of ['MODEL','VOICE','SPEAK'])for(const k of ['URL','NAME','KEY'])delete process.env['YL_'+kind+'_'+k]
+for(const k of ['URL','NAME','KEY'])delete process.env['YL_MODEL_'+k]
 
 function setup(t){
   const s=openStore(':memory:')
@@ -69,39 +69,8 @@ test('模型只能从名单里选，乱给编号或要取消没报的活动都�
   assert.deepEqual(ids(await say(odd)),['TRY-ART'])
   for(let i=0;i<3;i++)assert.equal((await say(odd)).intent,'none')
 })
-test('录音走识别接口，未配置、格式不对、接口出错都有说法，其他角色不能用',async t=>{
+test('只有会员能用，空话和太长的话不收',async t=>{
   const {s,act}=setup(t)
-  const audio='data:audio/wav;base64,UklGRg=='
-  await assert.rejects(act('voice.hear',{audio}),/可以先打字/)
-  process.env.YL_VOICE_URL='http://127.0.0.1/mock';process.env.YL_VOICE_NAME='test-double'
-  t.after(()=>{delete process.env.YL_VOICE_URL;delete process.env.YL_VOICE_NAME})
-  let ok=true
-  t.mock.method(global,'fetch',async(_,opts)=>{
-    const body=JSON.parse(opts.body)
-    assert.equal(body.audio_data,audio)
-    assert.equal(body.metadata.sample_rate,'16000')
-    return ok?Response.json({output:{output:{sentence:{text:'我想学游泳。'}}}}):new Response('',{status:500})
-  })
-  const r=await act('voice.hear',{audio})
-  assert.equal(r.text,'我想学游泳。')
-  assert.deepEqual(ids(r),['TRY-SWIM'])
-  ok=false
-  await assert.rejects(act('voice.hear',{audio}),/暂时不可用/)
-  await assert.rejects(act('voice.hear',{audio:'data:text/html;base64,AAAA'}),/录音无效/)
-  await assert.rejects(perform(s,{role:'M002',action:'voice.read',text:'唱歌'}),{status:403})
-})
-test('朗读逐段转发，去掉文件头，接口不通时交给页面兜底',async t=>{
-  const {act}=setup(t)
-  assert.deepEqual(await act('voice.speak',{text:'报好了'}),{audio:null})
-  process.env.YL_SPEAK_URL='http://127.0.0.1/mock';process.env.YL_SPEAK_NAME='test-double'
-  t.after(()=>{delete process.env.YL_SPEAK_URL;delete process.env.YL_SPEAK_NAME})
-  const line=b=>'data:'+JSON.stringify({output:{audio:{data:b.toString('base64')}}})+'\n\n'
-  const all=line(Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(40),Buffer.from([1,2])]))+line(Buffer.from([3,4]))+line(Buffer.alloc(0))
-  let ok=true
-  t.mock.method(global,'fetch',async()=>ok?new Response(new Blob([all.slice(0,70),all.slice(70)]).stream()):new Response('',{status:500}))
-  const heard=[]
-  for await(const b of (await act('voice.speak',{text:'报好了'})).pcm)heard.push(...b)
-  assert.deepEqual(heard,[1,2,3,4])
-  ok=false
-  assert.deepEqual(await act('voice.speak',{text:'报好了'}),{audio:null})
+  await assert.rejects(async()=>perform(s,{role:'M002',action:'voice.read',text:'唱歌'}),{status:403})
+  for(const text of ['',' ','长'.repeat(201),null])await assert.rejects(async()=>act('voice.read',{text}),{status:400})
 })

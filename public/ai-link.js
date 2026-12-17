@@ -13,7 +13,6 @@
 //   {type:'say',text}                              小教练说的话，一段段追加
 //   {type:'say.end'}                               这句说完了
 //   {type:'level',value:0–1}                       音量。听的时候是会员的，说的时候用来对口型
-//   {type:'card',card:'plan',plan,profile,missing} 弹计划。时长只用服务端算的
 //   {type:'card',card:'activity',intent,options}   弹活动。报名必须会员自己点
 //   {type:'card',card:'camera'}                    请会员拍动作
 //   {type:'end',reason}                            断了

@@ -170,7 +170,7 @@ async function refresh(){
   }else{
     const mod=await import('./mobile.js')
     mod.renderMobile(root,ctx)
-    if(role==='M001')(await import('./voice.js')).mountVoice(ctx)
+    if(role==='M001')(await import('./guide.js')).mountGuide(ctx)
     if(role==='M002')(await import('./photo.js')).mountPhoto(ctx)
   }
 }

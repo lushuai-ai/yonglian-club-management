@@ -1,23 +1,14 @@
-// 示范对话：没有接 AI，会员的话和回答都是写好的。计划和活动是服务端真算、真查的。
+// 示范对话：没有接 AI，会员的话和回答都是写好的。活动是服务端真查的。
 const tips=[[/下网/,'拍面别往下扣，从低往高挥。瞄准网上方一米左右。'],[/出界/,'少用蛮力，拍面别朝天。挥拍收到肩上。'],[/发球/,'先练抛球，抛稳在身前上方。再加挥拍。'],[/反手/,'双手握拍，先转肩。重心往前送。'],[/肘|疼|痛/,'握拍放松，用转体带手臂。疼就停。']]
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 export function createLink({act,emit}){
   let run=0,mic=false,step=0
-  const script=[
-    ['我五十二岁，刚学网球，膝盖有点不舒服',async()=>{await act('coach.save',{profile:{age:52,level:'刚学',discomfort:['膝盖']}});return '记下了。一周能练几次？'}],
-    ['两次吧',plan],
-    ['正手老下网怎么办？',async()=>tips[0][1]],
-    ['这周有网球活动吗？',activity]
-  ]
-  async function plan(extra){
-    const r=await act('coach.save',{profile:extra===undefined?{times:2}:{}})
-    emit({type:'card',card:'plan',...r})
-    return r.plan?`先练${r.plan.minutes}分钟，一周${r.plan.times}次。疼就停。`:'还差几项，点一下就行。'
-  }
-  async function activity(){
-    const r=await act('voice.read',{text:'网球活动'})
-    emit({type:'card',card:'activity',intent:r.intent,options:r.options})
-    return r.options.length?'找到了，点一下就能报名。':'这周没有网球活动。'
+  const script=[['正手老下网怎么办？',async()=>tips[0][1]],['反手没力气，怎么练？',async()=>tips[3][1]],['这周有网球活动吗？',()=>activity('网球活动')]]
+  async function activity(text){
+    const r=await act('voice.read',{text})
+    if(['yes','no','none'].includes(r.intent))return ''
+    if(r.options.length)emit({type:'card',card:'activity',intent:r.intent,options:r.options})
+    return r.options.length&&r.intent==='signup'?'找到了，点一下就能报名。':r.say
   }
   async function say(text,id){
     emit({type:'state',value:'talk'})
@@ -38,7 +29,7 @@ export function createLink({act,emit}){
     try{return await say(await fn(),id)}catch(err){if(id===run)emit({type:'end',reason:err.message});return false}
   }
   async function talk(id,greet){
-    if(greet&&!await say('你好，说说你的情况吧。',id))return
+    if(greet&&!await say('你好，想练哪一拍？',id))return
     while(id===run){
       emit({type:'state',value:'listen'})
       const line=script[step]
@@ -61,10 +52,8 @@ export function createLink({act,emit}){
       if(quiet)return
       const id=++run
       answer(async()=>{
-        if(/计划|多久|几次|安排/.test(text))return plan(null)
-        if(/活动|报名/.test(text))return activity()
-        if(/动作|拍/.test(text)){emit({type:'card',card:'camera'});return '从侧面拍三到五秒，我来看。'}
-        return tips.find(([r])=>r.test(text))?.[1]||'这句等接上 AI 就能回答了。'
+        const tip=tips.find(([r])=>r.test(text))
+        return tip?tip[1]:await activity(text)||'这句等接上 AI 就能回答了。'
       },id).then(ok=>{if(ok&&mic)talk(id)})
     },
     interrupt(){

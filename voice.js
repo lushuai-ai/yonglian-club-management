@@ -1,6 +1,5 @@
 'use strict'
-// 语音三步：听（录音转文字）、懂（找出对应活动）、念（文字转声音）。
-// 这里只查不改。报名和取消由会员在页面上确认后，仍走 actions.js 原有的 signup / cancel。
+// 听懂一句话要报哪场活动。这里只查不改，报名和取消由会员自己确认后走原有的 signup / cancel。
 const {dateCN}=require('./store')
 const {snapshot}=require('./state')
 const models=require('./model')
@@ -8,66 +7,6 @@ const DAY=86400000
 const WEEK='日一二三四五六'
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})}
 
-function settings(kind){
-  const base=kind==='hear'?'YL_VOICE_':'YL_SPEAK_'
-  const url=URL.parse(String(process.env[base+'URL']||'')),name=process.env[base+'NAME']
-  if(!url||!name||!(url.protocol==='https:'||url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)))return null
-  return {url:url.href,name,key:process.env[base+'KEY']}
-}
-async function post(config,body,timeout){
-  const response=await fetch(config.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeout),
-    headers:{'Content-Type':'application/json',...(config.key?{Authorization:'Bearer '+config.key}:{})},
-    body:JSON.stringify({model:config.name,...body})})
-  if(!response.ok)throw new Error('HTTP '+response.status)
-  return response.json()
-}
-
-async function hear(audio){
-  if(typeof audio!=='string'||!/^data:audio\/wav;base64,[a-zA-Z0-9+/]+=*$/.test(audio)||audio.length>1400000)fail('录音无效或太长，请控制在 30 秒以内')
-  const config=settings('hear')
-  if(!config)fail('还没有配置语音识别，可以先打字',503)
-  let text
-  try{
-    const reply=await post(config,{audio_data:audio,metadata:{format:'wav',sample_rate:'16000'}},15000)
-    text=reply.output?.output?.sentence?.text??reply.output?.sentence?.text??reply.text
-  }catch(e){fail(e.name==='TimeoutError'?'识别超时，请再说一遍或打字':'语音识别暂时不可用，可以先打字',502)}
-  return typeof text==='string'?text.trim().slice(0,200):''
-}
-
-// 朗读边生成边播放，返回 24 kHz 单声道 16 位 PCM。失败不影响使用，页面改用浏览器自带的声音。
-async function* pcm(body){
-  let rest=''
-  const decoder=new TextDecoder()
-  for await(const chunk of body){
-    rest+=decoder.decode(chunk,{stream:true})
-    const lines=rest.split('\n')
-    rest=lines.pop()
-    for(const line of lines){
-      if(!line.startsWith('data:'))continue
-      let data
-      try{data=JSON.parse(line.slice(5)).output?.audio?.data}catch{}
-      if(!data)continue
-      const bytes=Buffer.from(data,'base64')
-      yield bytes.toString('latin1',0,4)==='RIFF'?bytes.subarray(44):bytes
-    }
-  }
-}
-async function speak(text){
-  const config=settings('speak')
-  if(typeof text!=='string'||!text.trim()||text.length>160)fail('朗读内容无效')
-  if(!config)return {audio:null}
-  try{
-    const response=await fetch(config.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
-      headers:{'Content-Type':'application/json',Accept:'text/event-stream',...(config.key?{Authorization:'Bearer '+config.key}:{})},
-      body:JSON.stringify({model:config.name,input:text,voice:process.env.YL_SPEAK_VOICE||'Cherry',stream:true})})
-    if(!response.ok||!response.body)return {audio:null}
-    const parts=pcm(response.body),first=await parts.next()
-    if(first.done)return {audio:null}
-    return {pcm:(async function*(){yield first.value;yield* parts})()}
-  }catch{return {audio:null}}
-}
-
-// —— 懂 ——
 const aliases={
   合唱:['唱歌','唱唱','练歌','合唱','声乐'],游泳:['游泳','泳姿','下水','自由泳','蛙泳'],书画:['书画','书法','写字','毛笔','春联','对联','画画','国画'],
   舞蹈:['舞蹈','跳舞','舞步','广场舞'],网球:['网球'],羽毛球:['羽毛球','羽球'],篮球:['篮球','投篮'],乒乓球:['乒乓'],跑步:['跑步','慢跑','晨跑','长跑']
@@ -225,9 +164,6 @@ function direct(s,text,personId,today=dateCN().slice(0,10)){
 }
 async function act(s,input,personId){
   if(input.role!=='M001')fail('语音报名请使用会员身份',403)
-  if(input.action==='voice.status')return {hear:!!settings('hear'),speak:!!settings('speak')}
-  if(input.action==='voice.speak')return speak(input.text)
-  if(input.action==='voice.hear')return understand(s,await hear(input.audio),personId)
   if(input.action==='voice.read'){
     if(typeof input.text!=='string'||!input.text.trim()||input.text.length>200)fail('请输入一句话，200 字以内')
     return understand(s,input.text.trim(),personId)

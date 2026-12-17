@@ -52,7 +52,7 @@ function view(name){
 }
 const greeting=()=>{
   const h=new Date(Date.now()+8*3600000).getUTCHours()
-  return (h<11?'早上好':h<18?'下午好':'晚上好')+'，'+home.name+'！\n'+(home.plan&&!home.plan.consult?'今天练'+home.plan.sport+' '+home.plan.minutes+' 分钟？':'今天想练点什么？')
+  return (h<11?'早上好':h<18?'下午好':'晚上好')+'，'+home.name+'！\n'+'今天想练哪一拍？'
 }
 function bubble(text){saying='';fresh=true;$('.say').textContent=text;$('.say').classList.remove('dots')}
 function say(text,face){bubble(text);note('ai',text);if(face)pose(face,face==='happy'||face==='sorry'?2200:0)}
@@ -65,68 +65,6 @@ function card(html='',name=''){
   box.className='card '+name
   box.innerHTML=html?`<button class="shut" data-do="shut" aria-label="收起">${icon.close}</button>`+html:''
   box.scrollTop=0
-}
-const kinds=['热身','练习','放松']
-function planCard(){
-  const {plan:p}=home
-  if(!p){answers={...home.profile};return question(0)}
-  app.dataset.view='chat'
-  const parts=p.parts.map(([n,m],i)=>({n,m,c:i===0&&p.parts.length>1?0:i===p.parts.length-1&&p.parts.length>1?2:1}))
-  card(`<p class="what">${esc(p.sport)} · 一周 ${p.times} 次</p><p class="min"><b>${p.minutes}</b> 分钟</p>
-    <div class="parts" role="img" aria-label="${esc(parts.map(x=>x.n+x.m+'分钟').join('，'))}">${parts.map((x,i)=>`<span class="c${x.c}" style="--w:${x.m};--i:${i}">${x.m}</span>`).join('')}</div>
-    <dl>${parts.map(x=>`<div><dt>${esc(x.n)}</dt><dd>${x.m} 分钟</dd></div>`).join('')}</dl>
-    ${p.extra?`<p class="dim">想到每周 150 分钟，再加 ${p.extra.minutes} 分钟${esc(p.extra.sport)}。</p>`:''}
-    <p class="warn">${esc(p.note)}</p>
-    <details><summary>为什么这样定</summary><p>${p.why.map(esc).join('。')}。这不是医疗建议。</p></details>
-    <div class="acts"><button data-do="again" class="soft">改情况</button>${role==='M001'?'<button data-ask="这周有网球活动吗">找人一起打</button>':''}</div>`,'plan')
-}
-const cheer=()=>{
-  const p=home.profile,sore=(p.discomfort||[]).filter(x=>x!=='心脏或血压')
-  return home.plan.consult?'先问问医生，这几天散散步就好。':sore.length?(sore[0]==='其他'?'身体':sore[0])+'不舒服，咱们先短一点，慢慢来。':p.age>=60?'不着急，稳稳地练。':'安排好了，照这个练。'
-}
-
-// 一次只问一件事。单选点了就走下一步。
-const steps=[
-  ['age','今年多大？',()=>[[15,'18 岁以下'],[30,'18 到 44'],[52,'45 到 59'],[65,'60 到 69'],[72,'70 以上']]],
-  ['level','网球打过没有？',()=>home.levels.map(x=>[x,x])],
-  ['times','一周能练几次？',()=>[1,2,3,4,5].map(n=>[n,n+' 次'])],
-  ['discomfort','哪里不舒服吗？',()=>[['','都还好'],...home.aches.map(x=>[x,x])],true]
-]
-let answers={},at=0
-const bucket=n=>n==null?null:n<18?15:n<45?30:n<60?52:n<70?65:72
-function question(i){
-  at=i
-  const [key,title,list,many]=steps[i],now=key==='age'?bucket(answers.age):answers[key]
-  app.dataset.view='chat'
-  bubble(title)
-  if(!call)pose(many?'think':'talk0')
-  card(`<div class="dots4" role="img" aria-label="第 ${i+1} 项，共 4 项">${steps.map((_,n)=>`<i class="${n<=i?'on':''}"></i>`).join('')}</div>
-    <div class="chips ${many?'many':''}">${list().map(([v,t])=>`<button data-v="${esc(v)}" aria-pressed="${many?(now?(v===''?!now.length:now.includes(v)):false):now===v}">${esc(t)}</button>`).join('')}</div>
-    <div class="acts">${i?'<button data-do="prev" class="soft">上一项</button>':''}${many?'<button data-do="finish">看我的计划</button>':''}</div>
-    ${i===0?`<p class="dim">只用来算练多久。发给 AI 时不带姓名。${Object.keys(home.profile).length?' <button data-do="forget" class="link">删掉我的情况</button>':''}</p>`:''}`,'ask')
-}
-async function choose(b){
-  const [key,,,many]=steps[at],v=b.dataset.v
-  if(!many){
-    b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))
-    const value=key==='level'?v:Number(v)
-    // 口头说过确切年龄，点回同一档就不覆盖。
-    if(!(key==='age'&&bucket(answers.age)===value))answers[key]=value
-    setTimeout(()=>question(at+1),220)
-    return
-  }
-  const on=b.getAttribute('aria-pressed')==='true'
-  for(const x of b.parentElement.children)if(!v||!x.dataset.v)x.setAttribute('aria-pressed',false)
-  b.setAttribute('aria-pressed',v?!on:true)
-}
-async function finish(){
-  const on=[...root.querySelectorAll('.chips [aria-pressed=true]')].map(b=>b.dataset.v)
-  if(!on.length)return toast('选一个，没有就点“都还好”')
-  answers.discomfort=on.filter(Boolean)
-  Object.assign(home,await act('coach.save',{profile:answers}))
-  if(!home.plan)return question(steps.findIndex(([k])=>home.profile[k]==null))
-  planCard();say(cheer(),'happy')
-  if(call)link.text('我刚在屏幕上填好了情况，计划是'+home.plan.sport+'每次'+home.plan.minutes+'分钟，一周'+home.plan.times+'次。',true)
 }
 function activityCard({intent,options}){
   if(!options?.length)return card()
@@ -197,7 +135,6 @@ function receive(m){
     case 'say.end':if(saying)note('ai',saying);saying='';fresh=true;if(!call)settle();break
     case 'level':level(m.value);break
     case 'card':
-      if(m.card==='plan'){Object.assign(home,{plan:m.plan,profile:m.profile,missing:m.missing});if(m.plan)planCard()}
       if(m.card==='activity')activityCard(m)
       if(m.card==='camera')cameraCard()
       break
@@ -228,7 +165,7 @@ function hangup(){
 }
 function tell(text){
   app.dataset.view='chat'
-  if(app.hasAttribute('data-card')&&!$('.card.plan'))card()
+  card()
   $('.you').textContent=text;note('you',text)
   state('think')
   link.text(text)
@@ -236,7 +173,7 @@ function tell(text){
 
 // —— 页面 ——
 function paint(){
-  const asks=[['帮我定个练习计划','plan'],['正手老下网怎么办',''],home.swing?['看看我的动作','camera']:['发球老不进怎么办',''],role==='M001'?['这周有网球活动吗','']:['报备一场活动','report']]
+  const asks=[['正手老下网怎么办',''],['反手没力气怎么练',''],home.swing?['看看我的动作','camera']:['发球老不进怎么办',''],role==='M001'?['这周有网球活动吗','']:['报备一场活动','report']]
   // 没接看图模型时，会员没有可拍的，负责人的相机直接用来报备。
   const snap=home.swing?'snap':role==='M002'?'report':''
   const lens=snap?`<button type="button" data-do="${snap}" class="round" aria-label="${snap==='report'?'拍照报备活动':'拍照或选视频'}">${icon.camera}</button>`:''
@@ -280,7 +217,6 @@ function paint(){
 const hellos=['嘿！','在呢，想练哪一拍？','点话筒，跟我说说话。']
 async function click(b){
   if(b.dataset.ask)return tell(b.dataset.ask)
-  if(b.closest('.chips'))return choose(b)
   switch(b.dataset.do){
     case 'call':return dial()
     case 'poke':
@@ -289,11 +225,6 @@ async function click(b){
       pose('happy',1300)
       if(app.dataset.view==='home')bubble(hellos[Math.floor(Math.random()*hellos.length)])
       return
-    case 'plan':if(home.plan){planCard();return say(cheer(),'happy')}answers={...home.profile};return question(0)
-    case 'again':answers={...home.profile};return question(0)
-    case 'prev':return question(at-1)
-    case 'finish':b.disabled=true;await finish();b.disabled=false;return
-    case 'forget':Object.assign(home,await act('coach.forget'));card();return say('已经删掉了。')
     case 'snap':return role==='M002'?snapCard():cameraCard()
     case 'camera':return cameraCard()
     case 'pick':return $('[data-file=swing]').click()

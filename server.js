@@ -59,11 +59,6 @@ function createApp({dbPath=dbDefault}={}) {
           return send(200,{ok:true})
         }
         const result=await require('./actions').perform(store,input)
-        if(result?.pcm){
-          res.writeHead(200,{'Content-Type':'audio/pcm','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
-          try{for await(const part of result.pcm){if(res.destroyed)break;res.write(part)}}catch{}
-          return res.end()
-        }
         return send(200,result||{ok:true})
       }
       send(404,{error:'页面不存在'})
