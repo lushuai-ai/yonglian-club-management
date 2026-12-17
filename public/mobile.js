@@ -108,7 +108,8 @@ function shortcuts(total,lessons){
   const daily=`<button data-do="daily" aria-haspopup="dialog"><span>${icon('checkin',23)}</span><b>签到打卡</b></button>`
   const reminder=`<button data-do="agenda" aria-controls="mc-agenda"><span>${icon('bell',23)}${total?`<em>${total}</em>`:''}</span><b>活动提醒</b></button>`
   const training=`<button data-do="recentTraining" aria-controls="mc-training"><span>${icon('pulse',23)}${lessons?`<em>${lessons}</em>`:''}</span><b>近期训练</b></button>`
-  return `<div class="yl-shortcuts">${daily}${reminder}${training}</div>`
+  const coach=`<button data-do="coach"><span>${icon('sparkle',23)}</span><b>AI 教练</b></button>`
+  return `<div class="yl-shortcuts">${daily}${reminder}${training}${coach}</div>`
 }
 function showAgenda(id){
   const agenda=host.querySelector('#mc-agenda')
@@ -252,6 +253,7 @@ async function click(event) {
     return section.scrollIntoView({block:'start'})
   }
   if(role==='M001'){
+    if(action==='coach')return location.assign('/ai.html?role=M001'+(activePerson(api)==='M001'?'':'&member='+encodeURIComponent(activePerson(api))))
     if(action==='daily')return api.openAttendance()
     if(action==='checkin')return api.openAttendance('training',Number(btn.dataset.session))
     if(action==='signActivity')return api.openAttendance('activity',id)

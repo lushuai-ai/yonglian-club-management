@@ -10,14 +10,15 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg
 function createApp({dbPath=dbDefault}={}) {
   const store=openStore(dbPath)
   const server=http.createServer(async(req,res)=>{
+    const local=/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||'')
     const send=(status,body,type='application/json')=>{
       res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
+        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'"+(local?' ws://'+req.headers.host:'')+"; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
       res.end(type==='application/json'?JSON.stringify(body):body)
     }
     try{
       const host=req.headers.host
-      if(!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host||''))return send(403,{error:'仅允许本机访问'})
+      if(!local)return send(403,{error:'仅允许本机访问'})
       const url=new URL(req.url,'http://'+host)
       if(req.method==='GET'){
         if(url.pathname==='/member-template.xlsx') {
@@ -33,6 +34,10 @@ function createApp({dbPath=dbDefault}={}) {
           return send(200,{...snapshot(store,role,url.searchParams.get('member')),revision:store.revision()})
         }
         const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
+        if(/^[a-zA-Z0-9_-]+\.webp$/.test(name)&&fs.existsSync(path.join(root,name))){
+          res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+          return res.end(fs.readFileSync(path.join(root,name)))
+        }
         if(/^[a-zA-Z0-9_-]+\.(js|css|html|svg)$/.test(name) && fs.existsSync(path.join(root,name))){
           return send(200,fs.readFileSync(path.join(root,name)),types[path.extname(name)])
         }
@@ -68,6 +73,7 @@ function createApp({dbPath=dbDefault}={}) {
       send(500,{error:'本机服务异常，请刷新重试'})
     }
   })
+  server.on('upgrade',(req,socket)=>require('./coach-call').upgrade(store,req,socket))
   server.once('close',()=>store.db.close())
   return server
 }

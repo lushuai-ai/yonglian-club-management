@@ -8,7 +8,7 @@
 .mc-summary{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-top:4px;color:white}
 .mc-summary svg{margin-left:-3px}
 .mc-summary i{height:10px;width:1px;background:#fff8}
-.yl .yl-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px;margin-top:12px;padding:14px 4px;border-radius:18px;background:white;border:1px solid var(--edge)}
+.yl .yl-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:4px;margin-top:12px;padding:14px 4px;border-radius:18px;background:white;border:1px solid var(--edge)}
 .yl .mc-top .yl-shortcuts{margin:0}
 .yl .yl-shortcuts>button{display:grid;grid-template-rows:44px 20px;align-content:center;justify-items:center;align-items:center;gap:6px;width:100%;min-width:0;color:var(--ink);font-size:13px;line-height:20px}
 .yl .yl-shortcuts>button b{font-weight:550;white-space:nowrap}

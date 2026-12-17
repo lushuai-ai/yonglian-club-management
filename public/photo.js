@@ -117,3 +117,9 @@ export function mountPhoto(next){
   ctx=next
   if(!fab)build()
 }
+// H5 页有自己的相机入口，不需要浮动按钮。
+export function reportPhoto(next,file){
+  mountPhoto(next)
+  fab.hidden=true
+  return pick(file)
+}

@@ -23,7 +23,7 @@ async function request(url,options){
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('yl-demo'):null
 async function act(action,payload={}){
   const result=await request('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action,role,demoMember})})
-  if(!/^(local\.|model\.|voice\.)/.test(action)&&!['photo.read','summary','plan','viewCertificate','leisure.image','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
+  if(!/^(local\.|model\.|voice\.|coach\.)/.test(action)&&!['photo.read','summary','plan','viewCertificate','leisure.image','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
   return result
 }
 let pending=false

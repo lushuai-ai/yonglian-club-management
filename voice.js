@@ -217,6 +217,12 @@ async function understand(s,text,personId,today=dateCN().slice(0,10)){
   const {vague,...direct}=read(text,context,today)||{intent:'none',options:[],say:'没听明白。可以说想参加什么，或者哪天有空。',vague:true}
   return {text,...(vague&&await ask(s,text,context,today)||direct)}
 }
+// 通话里的教练用它查活动，只走本机规则，不再请文字模型。
+function direct(s,text,personId,today=dateCN().slice(0,10)){
+  const r=read(text,facts(s,personId),today)
+  if(!r||['none','yes','no'].includes(r.intent))return {intent:'none',options:[],say:'没找到对应的活动'}
+  return {intent:r.intent,title:r.title,say:r.say,options:r.options}
+}
 async function act(s,input,personId){
   if(input.role!=='M001')fail('语音报名请使用会员身份',403)
   if(input.action==='voice.status')return {hear:!!settings('hear'),speak:!!settings('speak')}
@@ -228,4 +234,4 @@ async function act(s,input,personId){
   }
   fail('未知的语音操作')
 }
-module.exports={act,understand,days}
+module.exports={act,understand,direct,days}

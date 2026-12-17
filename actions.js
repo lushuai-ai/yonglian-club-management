@@ -121,6 +121,7 @@ function perform(s,input,principal){
   const personId=input.demoMember==null?role:directory.demoPerson(s,role,input.demoMember)
   if(action.startsWith('voice.'))return require('./voice').act(s,input,personId)
   if(action.startsWith('photo.'))return require('./photo').act(s,input)
+  if(action.startsWith('coach.'))return require('./coach').act(s,input,personId)
   if(action.startsWith('local.'))return require('./identity').flow(s,{...input,role:personId})
   check(!(role==='M001' && action==='daily'),'请选择具体的活动或训练场次')
   if(action==='attendance.sign')return s.transaction(()=>require('./attendance').act(s,input,personId))

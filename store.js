@@ -41,7 +41,7 @@ function openStore(dbPath) {
     }
     catch(err){ db.exec('ROLLBACK'); throw err }
   }
-  const modules=[require('./directory'),require('./event-extra'),require('./training'),require('./leisure'),require('./merit'),require('./attendance')]
+  const modules=[require('./directory'),require('./event-extra'),require('./training'),require('./leisure'),require('./merit'),require('./attendance'),require('./coach')]
   let data
   function reset() {
     if(data)for(const mod of modules)mod.reset?.(data)
