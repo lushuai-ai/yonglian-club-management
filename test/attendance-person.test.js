@@ -17,19 +17,20 @@ function fixture(t){
   return {s,sign,info}
 }
 
-test('切换会员后，每日签到、活动会籍与定位按本人隔离，拒绝替人签到',t=>{
+test('切换会员后，历史签到、活动会籍与定位按本人隔离，拒绝替人签到',t=>{
   const {s,sign,info}=fixture(t)
-  assert.throws(()=>sign(role,'daily',null,{personId:other}),{status:403})
-  assert.throws(()=>sign(other,'daily',null,{person:role}),{status:403})
+  assert.throws(()=>sign(role,'activity','TRY-12',{personId:other}),{status:403})
+  assert.throws(()=>sign(other,'activity','TRY-12',{person:role}),{status:403})
   assert.throws(()=>sign(outside,'activity','TRY-12'),{status:403})
   assert.throws(()=>sign(role,'activity','TRY-12'),/报名/)
   const {record}=sign(other,'activity','TRY-12',{location})
   assert.equal(record.person,other)
   assert.equal(record.name,s.names[other])
   assert.deepEqual(record.location,location)
-  assert.equal(sign(other,'daily').duplicate,false)
-  assert.equal(sign(other,'daily').duplicate,true)
-  assert.equal(sign(role,'daily').duplicate,false)
+  s.run("INSERT INTO daily(person,date) VALUES(?,'2026-12-01'),(?,'2026-12-02')",role,other)
+  assert.throws(()=>sign(other,'daily','2026-12-02'),/活动或训练/)
+  assert.equal(info(other).records.find(r=>r.kind==='daily').date,'2026-12-02')
+  assert.equal(info(role).records.find(r=>r.kind==='daily').date,'2026-12-01')
   assert.deepEqual(info(other).counts,{activity:1,training:0,daily:1})
   assert.deepEqual(info(role).counts,{activity:0,training:0,daily:1})
   assert.deepEqual(info(null).records,[])

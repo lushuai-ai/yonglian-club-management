@@ -78,12 +78,13 @@ function home() {
   if (leader) {
     const urgent = data.events.filter(e => ['已驳回','结算退回','待结算'].includes(e.status))
     const visible = urgent.length ? urgent : data.events
-    return hero() + leaderActions() +
-      (visible.length ? heading(urgent.length ? '待我处理' : '我的活动',link('全部','events')) +
-        visible.slice(0,2).map(orderRow).join('') : '') +
-      (visible.length ? '' : historyCard()) + trainingCard() + (visible.length ? historyCard() : '') + commonLinks()
+    const orders=visible.length ? heading(urgent.length ? '待我处理' : '我的活动',link('全部','events')) +
+      visible.slice(0,2).map(orderRow).join('') : ''
+    return `<div class="yl-staff-top">${hero()}<div class="yl-staff-actions">${leaderActions()}</div></div>
+      ${orders?'<div class="yl-staff-orders">'+orders+'</div>':''}
+      <div class="yl-staff-panels"><div>${historyCard()}</div><div>${trainingCard()}</div></div>`+commonLinks()
   }
-  if (teacher) return hero() + trainingCard() + commonLinks() + coachCard()
+  if (teacher) return `<div class="yl-staff-panels yl-teacher-panels"><div>${hero()+trainingCard()+commonLinks()}</div><div>${coachCard()}</div></div>`
   const items=reminders(api)
   const lessons=items.filter(e=>e.lesson)
   const activities=items.filter(e=>!e.lesson)
@@ -308,7 +309,7 @@ async function click(event) {
       showAgenda(id)
     }
     const messages={'merit.attendance':payload.selected?'已确认到场，积分已更新':'已撤销到场，积分已更新',submit:'申请已提交，预算已预占',end:'活动已结束，请填写结算',settle:'结算单已提交审核',
-      signup:result.status==='候补'?'已加入候补':'报名成功',cancel:'已取消',daily:'每日签到完成，不计入训练人次',
+      signup:result.status==='候补'?'已加入候补':'报名成功',cancel:'已取消',
       checkin:teacher?'教师签到成功，课时已记录':'会员签到成功',notify:'已发送演示站内通知',complete:'训练已完成，年度统计已更新'}
     api.toast(messages[action]||'已更新')
   } catch(error) {

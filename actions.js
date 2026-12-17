@@ -5,7 +5,7 @@ const directory=require('./directory')
 const ext=require('./event-extra')
 const {published,belongs}=require('./member-activities')
 const permissions={
- M001:['signup','cancel','daily','checkin','poster'],
+ M001:['signup','cancel','checkin','poster'],
  M002:['submit','end','settle','notify','complete','plan','achievement','eventFile','poster'],
  M003:['checkin','signup','cancel','certificate','viewCertificate'],
  M004:['review','audit','summary','viewCertificate','eventFile','contract','importMembers','poster','model.configure','model.test','model.clear','model.status']
@@ -120,6 +120,7 @@ function perform(s,input,principal){
   check(typeof action==='string' && typeof role==='string' && Object.hasOwn(permissions,role),'请检查操作或演示身份',403)
   const personId=input.demoMember==null?role:directory.demoPerson(s,role,input.demoMember)
   if(action.startsWith('local.'))return require('./identity').flow(s,{...input,role:personId})
+  check(!(role==='M001' && action==='daily'),'请选择具体的活动或训练场次')
   if(action==='attendance.sign')return s.transaction(()=>require('./attendance').act(s,input,personId))
   if(action.startsWith('merit.'))return s.transaction(()=>require('./merit').act(s,input))
   if(action==='venue.update')return s.transaction(()=>require('./venue-snapshot').update(s,input))
@@ -171,6 +172,7 @@ function perform(s,input,principal){
       case 'cancel':return registration(s,input,personId)
       case 'checkin':
         if(role==='M001'){
+          check(input.kind===undefined||input.kind==='training','请选择具体的活动或训练场次')
           const id=input.sessionId??1
           require('./attendance').act(s,{...input,action:'attendance.sign',kind:'training',id},personId)
           return snapshot(s,role,personId).trainingHub.sessions.find(t=>t.id===Number(id))
@@ -178,9 +180,6 @@ function perform(s,input,principal){
         return require('./training').act(s,input)
       case 'notify':
       case 'complete':return require('./training').act(s,input)
-      case 'daily':
-        require('./attendance').act(s,{...input,action:'attendance.sign',kind:'daily'},personId)
-        return {daily:true}
       default:return handleOrder(s,input)
     }
   })

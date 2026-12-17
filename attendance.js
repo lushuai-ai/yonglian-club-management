@@ -37,23 +37,20 @@ function act(s,input,personId=input.role){
   check(role===member&&typeof personId==='string'&&personId.length>0&&
     (!Object.hasOwn(input,'person')||input.person===personId)&&
     (!Object.hasOwn(input,'personId')||input.personId===personId),'请用本人会员身份签到',403)
-  check(['daily','activity','training'].includes(kind),'请选择活动、训练或每日签到')
-  const at=dateCN(),day=at.slice(0,10)
-  const fix=coordinates(input.location)
+  check((kind==='activity'||kind==='training')&&input.id!=null,'请选择具体的活动或训练场次')
+  const at=dateCN()
   let id=input.id,event
-  if(kind==='daily'){
-    check(id==null||id===''||id===day,'签到日期已变化，请刷新后重试',409)
-    id=day
-  }else if(kind==='training'){
+  if(kind==='training'){
     if(typeof id==='string'&&/^\d+$/.test(id))id=Number(id)
     check(Number.isSafeInteger(id)&&id>=1,'请选择训练场次')
   }else{
-    check(typeof id==='string'&&id.length>0,'请选择活动')
+    check(typeof id==='string'&&id.trim().length>0,'请选择活动')
     event=s.getOrder(id)
     check(event?.status==='报名中','活动未发布或已结束',409)
     check(require('./member-activities').belongs(s,personId,event),'仅可签到本人所属俱乐部的活动',403)
     check(s.signups(id).some(r=>r.id===personId&&r.status==='已报名'),'请先正式报名，候补成功后方可签到',409)
   }
+  const fix=coordinates(input.location)
   const existing=()=>info(s,role,personId).records.find(r=>r.kind===kind&&r.id===id)
   const previous=existing()
   if(previous&&kind==='training'){
@@ -65,8 +62,6 @@ function act(s,input,personId=input.role){
   if(kind==='training'){
     // The training module validates notification, membership and session status.
     require('./training').act(s,{action:'checkin',sessionId:id,role},personId)
-  }else if(kind==='daily'){
-    s.run('INSERT INTO daily(person,date) VALUES(?,?)',personId,day)
   }else if(!event.isSample){
     s.run('INSERT INTO member_attendance(oid,person,at,actor) VALUES(?,?,?,?)',id,personId,at,personId)
   }

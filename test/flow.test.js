@@ -246,14 +246,16 @@ scenario('满额、候补和取消递补均不计入年度活动', async ({ stat
   assert.deepEqual(after.stats, before.stats);
 });
 
-scenario('每日、会员、教练签到分开计数，完成去重，恢复需管理员确认', async ({ state, act, repeat, reject, restart }) => {
+scenario('拒绝无场次签到，会员和教练分开计数，完成去重，恢复需管理员确认', async ({ state, act, repeat, reject, restart }) => {
   const before = await state();
   await act(leader, 'notify');
   assert.equal((await state(member)).training.notified, true);
-  await act(member, 'daily');
-  await repeat(member, 'daily');
+  assert.match((await reject(member, 'daily')).error, /活动或训练/);
+  assert.match((await reject(member, 'attendance.sign', {kind:'daily'})).error, /活动或训练/);
+  assert.match((await reject(member, 'attendance.sign', {kind:'activity'})).error, /活动或训练/);
   const daily = await state(member);
-  assert.equal(daily.daily, true);
+  assert.equal(daily.daily, false);
+  assert.deepEqual(daily.attendance.records, []);
   assert.equal(daily.training.member, false);
   for (const role of [member, coach]) {
     await act(role, 'checkin');
