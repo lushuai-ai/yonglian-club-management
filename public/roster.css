@@ -90,7 +90,7 @@
 .yr-table td{font-size:.97em;color:#576479;height:57px}
 .yr-name{gap:7px;color:#202d42;max-width:100%;overflow-wrap:anywhere}
 .yr-name svg{color:var(--yr-muted)}
-.yr-name:hover,.yr-name:hover svg,.yr-participation button:hover{color:var(--yd-burn)}
+.yr-name:hover,.yr-name:hover svg{color:var(--yd-burn)}
 .yr-name:hover strong{text-decoration:underline}
 .yr-name i{width:32px;height:32px;border-radius:50%;background:#ebeffe;color:#495bb0;font-weight:600;font-size:.94em}
 tr:nth-child(3n+2) .yr-name i{background:#e0f4ef;color:#17765f}
@@ -111,52 +111,29 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
 .yr-portrait .yr-tools{min-height:0;flex-wrap:wrap;border-bottom:1px solid var(--yr-line)}
 .yr-portrait .yr-select{margin-left:auto;max-width:100%}
 .yr-portrait-content{padding:var(--yr-gap);overflow-wrap:anywhere}
-.yr-portrait-title,.yr-portrait h4,.yr-distribution>div,.yr-participant article,.yr-attendance{display:flex;align-items:center;gap:8px}
-.yr-portrait-title{justify-content:space-between;flex-wrap:wrap}
 .yr-portrait h3{font-size:1.13em}
-.yr-portrait-title button{color:var(--yd-burn);font-size:.92em;font-weight:600}
 .yr-portrait p,.yr-portrait small{font-size:.91em;color:var(--yr-muted);font-weight:400}
 .yr-portrait p{margin-top:4px}
-.yr-portrait h4{font-size:1.03em;margin-bottom:10px}
+.yr-portrait h4{display:flex;align-items:center;gap:8px;font-size:1.03em;margin-bottom:10px}
 .yr-portrait h4 small{margin-left:auto;font-size:.87em;text-align:right}
-.yr-compare{display:grid;grid-template-columns:1fr 1fr;gap:var(--yr-gap);margin:var(--yr-gap) 0}
-.yr-compare section{background:#f6f8fa;border-radius:10px;padding:12px 14px}
-.yr-compare svg{color:#4567b9}
-.yr-compare section+section svg{color:#087760}
-.yr-bar{display:grid;grid-template-columns:4.2em 1fr minmax(2em,auto);align-items:center;gap:8px;color:#556479;font-size:.93em}
-.yr-bar+.yr-bar{margin-top:6px}
-.yr-bar span{border-radius:9px;height:8px;background:#e7ebf0}
-.yr-bar i{display:block;height:100%;border-radius:inherit;background:#6687d9}
-.yr-bar b{text-align:right;color:#3558ab;font-size:1.1em}
-.yr-visits i{background:#1aa38b}
-.yr-visits b,.yr-participation b{color:#087760}
-.yr-distribution{border-bottom:1px solid var(--yr-line);padding-bottom:var(--yr-gap);margin-bottom:var(--yr-gap)}
-.yr-distribution>div[aria-hidden]{border-radius:5px;overflow:hidden;gap:0}
-.yr-distribution>div:last-child{flex-wrap:wrap;justify-content:space-between;margin-top:9px}
-.yr-distribution span{font-size:.91em;color:#53637a}
-.yr-distribution b{color:var(--yd-ink)}
-.yr-distribution :is(i,span):nth-child(1){--tone:#745acf}
-.yr-distribution :is(i,span):nth-child(2){--tone:#6687d9}
-.yr-distribution :is(i,span):nth-child(3){--tone:#1aa38b}
-.yr-distribution :is(i,span):nth-child(4){--tone:#d4dbe5}
-.yr-distribution i{height:10px;background:var(--tone)}
-.yr-distribution span::before{content:"";display:inline-block;background:var(--tone);width:9px;height:9px;margin-right:6px;border-radius:50%}
-.yr-participation>div,.yr-participation button{display:grid;grid-template-columns:1.5fr 1fr 1fr .75fr;gap:6px;text-align:right;align-items:center;width:100%;padding:9px 12px}
-.yr-participation>div{font-size:.9em;color:#566477;background:#f6f7f9;border-radius:8px;text-align:left}
-.yr-participation>div span{text-align:right}
-.yr-participation button{border-bottom:1px solid var(--yr-line);color:#49576d}
-.yr-participation button:hover{background:#fff7f1}
-.yr-participation button span:first-child{text-align:left;font-weight:600}
-.yr-participation button small{display:block}
-.yr-participant section+section{margin-top:var(--yr-gap);padding-top:var(--yr-gap);border-top:1px solid var(--yr-line)}
-.yr-participant article{justify-content:space-between;padding:10px 0}
-.yr-participant article+article:not(.yr-award){border-top:1px solid #edf0f4}
-.yr-participant .yr-award{justify-content:flex-start;align-items:flex-start;background:#fffaef;color:#8b4e0e;border-radius:9px;padding:12px;margin-top:8px}
-.yr-attendance{white-space:nowrap;font-size:.9em}
-.yr-attendance>*{border-radius:6px;padding:4px 7px}
-.yr-attendance span{background:#edf2ff;color:#3558ab}
-.yr-attendance b{background:#e2f8f0;color:#087760}
-.yr-attendance small{background:#f5f6f8;font-size:1em}
+.yr-portrait-scope{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;color:#506075;font-size:.95em}
+.yr-portrait-scope strong{font-size:1.12em;margin-right:10px;color:var(--yd-ink)}
+.yr-portrait-scope>p{grid-column:1/-1;grid-row:2;margin:0}
+.yr-portrait-scope details{grid-column:2;grid-row:1}
+.yr-portrait-scope details[open]{grid-column:1/-1;grid-row:3;border-radius:8px;padding:10px;background:#f6f8fa}
+.yr-portrait-scope summary{cursor:pointer;color:var(--yd-burn);font-weight:600}
+.yr-portrait-scope details p{line-height:1.65}
+@media(min-width:991px) and (max-height:930px){
+  .yr-board:has(.yr-portrait:not([hidden])){--yr-gap:11px}
+  .yr-board:has(.yr-portrait:not([hidden])) .yr-metrics article{padding-block:10px}
+  .yr-portrait .yr-tools{padding-block:9px}
+}
+@media(min-width:991px) and (max-height:780px){
+  .yr-board:has(.yr-portrait:not([hidden])) .yr-header{padding-block:8px}
+  .yr-board:has(.yr-portrait:not([hidden])) .yr-main{padding-bottom:10px}
+  .yr-portrait .yr-select select{padding-block:7px}
+}
+@media(max-width:460px){.yr-portrait-scope strong{display:block}}
 @media(min-width:991px) and (max-width:1300px){
   .yr-members .yr-search{max-width:none}
   .yr-members .yr-tools{gap:8px}
@@ -194,12 +171,7 @@ tr:nth-child(3n) .yr-name i{background:#fff0e5;color:#b45020}
   .yr-members .yr-search{flex:1 0 30%}
 }
 @media(max-width:760px){
-  .yr-compare{grid-template-columns:1fr}
   .yr-portrait .yr-select{flex:1 0 100%}
-  .yr-distribution>div:last-child{display:grid;grid-template-columns:1fr 1fr}
-  .yr-participation>div,.yr-participation button{font-size:12px;grid-template-columns:1.25fr 1fr 1fr .7fr;padding:9px 4px;gap:4px}
-  .yr-participation button svg{display:none}
-  .yr-attendance{flex-direction:column;gap:4px}
   .yr-header{display:grid;grid-template-columns:1fr auto;gap:10px}
   .yr-header h1{border:0;padding:0;text-align:right;font-size:18px}
   .yr-header .yd-return{justify-self:start}

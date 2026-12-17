@@ -212,7 +212,7 @@ function snapshot(s,role,requestedMember) {
     const {year,rules,rows}=require('./merit').board(s,personId,{people,memberships,orders,honors,trainingHub})
     merit={year,rules,...rows[0]}
   }
-  const participation={people,memberships,orders,attendance,sessions:trainingHub.sessions,history:historyRows,
+  const participation={people,memberships,orders,samples,attendance,sessions:trainingHub.sessions,history:historyRows,
     honors:[...extra.honors,...importedHonors]}
   const legacy=role==='M001'?trainingHub.sessions.find(t=>t.id===1)||null:training
   const profiles=require('./club-profile').list(s)
@@ -221,7 +221,7 @@ function snapshot(s,role,requestedMember) {
       coachProfile:require('./coach-profile').read(s,personId),coachProvider:require('./ai-coach').provider(s)}:{}),
     managedClubId,coachSessions,clubJoin,training:legacy,coach,trainingHub,leisure,merit,attendance,certificates,
     ...(managedClubId?{nominations:require('./merit').nominations(s,managedClubId,participation)}:{}),
-    ...(role==='M004'?{memberProfiles:require('./member-profiles').profiles(s,participation),
+    ...(role==='M004'?{memberProfiles:require('./member-profiles').profiles(s,{...participation,coaches:trainingHub.coaches,certificates}),
       pendingNominations:s.one("SELECT COUNT(*) AS n FROM member_nominations WHERE year=? AND status='待审核'",year).n}:{}),
     ...(role==='M004'?{priorArchives:historyRows.filter(a=>a.year!==year).map(archiveItem),
       otherYearPublicity:allReports.filter(r=>!inYear(r)),originalReports,

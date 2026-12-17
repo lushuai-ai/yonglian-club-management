@@ -133,7 +133,7 @@ function registration(s,{id,action,role,trial},personId){
     check(!order.deadline||dateCN().slice(0,16).replace(' ','T')<=order.deadline,'报名已截止',409)
     if(mine)check(order.isSample&&separateSampleSeat(s,personId,order.clubId),'已有报名，请刷新后重试',409)
     const status=entries.filter(r=>r.status==='已报名').length>=order.capacity?'候补':'已报名'
-    s.run('INSERT INTO registrations (oid,person,status,trial) VALUES(?,?,?,?)',id,personId,status,Number(outside))
+    s.run('INSERT INTO registrations (oid,person,status,trial,registeredAt) VALUES(?,?,?,?,?)',id,personId,status,Number(outside),dateCN())
     return {status}
   }
   if(mine){

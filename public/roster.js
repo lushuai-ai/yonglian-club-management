@@ -1,16 +1,18 @@
-import {portraitRows,portraitContent} from './member-portrait.js'
+import {portraitRows,portraitContent,updatePortraitFilters,visitors} from './member-portrait.js'
 
 // A member can have several membership periods in one club. Count people once,
 // group their clubs by ID, and retain all periods for the membership totals.
 export function rosterRows({ctx:{data},clubs,official}) {
   if(official)return []
-  const names=new Map(clubs.map(c=>[c.id,c.name]))
+  const directory=new Map(clubs.map(c=>[c.id,c]))
   const people=new Map(data.people.map(p=>[p.id,{id:p.id,name:p.name,clubs:new Map()}]))
   for(const m of data.memberships){
     const person=people.get(m.person_id)
     if(!person)continue
     const id=m.club_id
-    const entry=person.clubs.get(id)||{id,name:names.get(id)||id,terms:0,imports:0}
+    const club=directory.get(id)
+    const entry=person.clubs.get(id)||{id,name:club?.name||id,organization:club?.profile?.organization,terms:0,imports:0}
+    if(m.join_date&&(!entry.joinedAt||m.join_date<entry.joinedAt))entry.joinedAt=m.join_date
     entry.terms++
     if(m.source==='本地导入')entry.imports++
     person.clubs.set(id,entry)
@@ -44,7 +46,7 @@ export function rosterCertificates(records,{official,club,personId}={}) {
   return personId?selected.filter(r=>r.personId===personId):selected
 }
 
-export function renderRoster(root,vm,state,{icon,segments,count,back,switchSource}) {
+export function renderRoster(root,vm,state,{icon,segments,count,back,switchSource,onPortrait}) {
   const {clubs,official,stats,ctx:{data,esc}}=vm
   const people=rosterRows(vm)
   const names=new Map(clubs.map(c=>[c.id,c.name]))
@@ -174,7 +176,7 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
       metric('users',c?'本会会员':'去重会员',official?null:rows.length,'人',official?'会籍未填':`${count(terms)} 条会籍`)+
       metric('clubs','跨会会员',official?null:multi,'人',official?'会籍未填':`占比 ${rows.length?Math.round(1000*multi/rows.length)/10:0}%`)+
       metric('calendar','训练次数',recorded?totals.sessions:null,'次',recorded?`${count(totals.hours)} 课时`:'暂无记录')+
-      metric('training','参训人次',recorded?totals.attendances:null,'人次',c?esc(c.name):`${clubs.filter(x=>x.sessions).length} 家已登记`)
+      metric('training','参训总人次',recorded?totals.attendances:null,'人次',official?'历史台账':'含汇总台账')
     listMembers()
     showDirectory()
     revealClub()
@@ -212,17 +214,32 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
       ${state.page} / ${pages}
       <button data-step="1" ${state.page>=pages?'disabled':''} aria-label="下一页">${icon('right',16)}</button>`
   }
-  let portraitOrigin,portraits=[]
-  function selectPortrait(id){
+  let portraitOrigin,portraits=[],trialPeople
+  function selectPortrait(id,filtering=false){
     const person=portraits.find(p=>p.id===id)
     state.portraitPerson=person?.id||''
+    onPortrait?.(state.portraitPerson||'all')
     $('[name=portraitPerson]').value=state.portraitPerson
     const panel=$('.yr-portrait-content')
-    panel.innerHTML=portraitContent(portraits,person,{esc,icon,count,names,club:state.club})
+    panel.innerHTML=portraitContent(portraits,person,{esc,icon,count,names,club:state.club,trialPeople,filters:state.portraitFilters})
     panel.scrollTop=0
+    if(filtering){
+      const list=panel.querySelector('.yr-group-list')
+      if(!list)return
+      if(panel.scrollHeight>panel.clientHeight){
+        // Keep the chart controls in reach while revealing the first matching rows.
+        const top=list.getBoundingClientRect().top-panel.getBoundingClientRect().top
+        panel.scrollTop=Math.max(0,top+150-panel.clientHeight)
+      }else panel.querySelector('.yr-group-detail').scrollIntoView({block:'start'})
+    }
+  }
+  function filterPortrait(key,value){
+    state.portraitFilters=updatePortraitFilters(state.portraitFilters||{},key,value)
+    selectPortrait('',key!=='clear')
   }
   function showPortrait(){
     portraits=portraitRows(rows,data.memberProfiles,state.club)
+    trialPeople=visitors(data.memberProfiles,state.club)
     const select=$('[name=portraitPerson]')
     select.innerHTML=`<option value="">全部会员（${count(rows.length)} 人）</option>`+
       rows.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.id)}</option>`).join('')
@@ -234,6 +251,7 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     if(!official)$('.yr-portrait').hidden=!portrait
     $('.yr-certificates').hidden=!state.certView
     if(portrait)return showPortrait()
+    onPortrait?.(null)
     if(!state.certView)return
     const person=rows.find(p=>p.id===state.certPerson)
     if(!person)state.certPerson=''
@@ -290,18 +308,25 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     finally{button.disabled=false}
   }
   root.addEventListener('click',e=>{
+    const slice=e.target.closest('[data-portrait-slice]')
+    if(!official&&slice)return filterPortrait('tier',slice.dataset.portraitSlice)
     const b=e.target.closest('button')
     if(!b)return
     const key=b.dataset
     if('rosterBack' in key)return back()
     if('showDemo' in key)return switchSource('all')
     if(key.source)return switchSource(key.source)
+    if(!official&&'portraitTier' in key)return filterPortrait('tier',key.portraitTier)
+    if(!official&&'portraitTalent' in key)return filterPortrait('talent',key.portraitTalent)
+    if(!official&&'portraitRecorded' in key)return filterPortrait('recorded',key.portraitRecorded)
+    if(!official&&'portraitClear' in key)return filterPortrait('clear')
     if(!official&&'portraitPick' in key){
       selectPortrait(key.portraitPick)
       $('[name=portraitPerson]').focus()
       return
     }
     if(!official&&('portraitOpen' in key||'portraitPerson' in key||'portraitBack' in key)){
+      state.portraitFilters={}
       state.portraitView=!('portraitBack' in key)
       if(state.portraitView)portraitOrigin=b
       state.portraitPerson=key.portraitPerson||''
@@ -348,6 +373,10 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     }
   })
   function pick(id){
+    if(state.club!==id){
+      state.portraitPerson=''
+      state.portraitFilters={}
+    }
     state.club=id
     state.page=1
     if(state.clubQuery){
@@ -363,6 +392,9 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
   }
   $('[name=rosterClub]').onchange=e=>pick(e.target.value)
   if(!official)$('[name=portraitPerson]').onchange=e=>selectPortrait(e.target.value)
+  if(!official)$('.yr-portrait-content').onchange=e=>{
+    if(e.target.matches('[data-portrait-tag]'))filterPortrait('tag',e.target.value)
+  }
   $('[name=clubSearch]').oninput=e=>{state.clubQuery=e.target.value;filterClubs()}
   $('[data-cert-search]').oninput=e=>{state.certQuery=e.target.value;listCertificates()}
   if(!official)$('[name=memberSearch]').oninput=e=>{state.query=e.target.value;state.page=1;listMembers()}

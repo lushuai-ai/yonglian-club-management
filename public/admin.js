@@ -403,6 +403,7 @@ export function renderAdmin(root,ctx) {
     const home=new URL(location.href)
     home.searchParams.delete('panel')
     home.searchParams.delete('club')
+    home.searchParams.delete('portrait')
     history.replaceState(null,'',home)
     redraw()
   }
@@ -418,10 +419,19 @@ export function renderAdmin(root,ctx) {
       url.searchParams.set('panel','users')
       history.replaceState(history.state,'',url)
     }
-    display.directory??={club:url.searchParams.get('club')||'',query:'',clubQuery:'',scope:'all',page:1,nested:!!display.previous}
+    const portrait=url.searchParams.get('portrait')
+    display.directory??={club:url.searchParams.get('club')||'',query:'',clubQuery:'',scope:'all',page:1,nested:!!display.previous,
+      portraitView:!!portrait,portraitPerson:portrait==='all'?'':portrait}
     root.replaceChildren(shell)
     renderRoster(shell,vm,display.directory,{
       icon,segments,count,back,
+      onPortrait(id){
+        const current=new URL(location.href)
+        if(current.searchParams.get('portrait')===id)return
+        if(id)current.searchParams.set('portrait',id)
+        else current.searchParams.delete('portrait')
+        history.replaceState(history.state,'',current)
+      },
       switchSource(source){
         display.official=source==='official'
         redraw()

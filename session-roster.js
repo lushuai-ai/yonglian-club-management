@@ -10,6 +10,10 @@ function init(s){
   s.db.exec(`CREATE TABLE IF NOT EXISTS training_registrations(
     sessionId INTEGER NOT NULL, person TEXT NOT NULL, registeredAt TEXT NOT NULL,
     PRIMARY KEY(sessionId,person))`)
+  // Preserve the original signup type even if the visitor joins later.
+  if(!s.all('PRAGMA table_info(training_registrations)').some(c=>c.name==='trial')){
+    s.db.exec('ALTER TABLE training_registrations ADD COLUMN trial INTEGER')
+  }
 }
 function reset(s){
   s.run('DELETE FROM training_registrations')
@@ -106,7 +110,8 @@ function act(s,input,personId=input.role){
   const signed=item.signs.some(r=>r.type==='member'&&r.person===personId)
   if(registered){
     if(signed)check(trainingRegistered(s,id,personId),'已签到的训练不能补报名',409)
-    else s.run('INSERT OR IGNORE INTO training_registrations VALUES(?,?,?)',id,personId,dateCN())
+    else s.run('INSERT OR IGNORE INTO training_registrations(sessionId,person,registeredAt,trial) VALUES(?,?,?,?)',
+      id,personId,dateCN(),Number(!item.roster.includes(personId)))
   }else{
     check(!signed,'已签到的训练不能取消报名',409)
     s.run('DELETE FROM training_registrations WHERE sessionId=? AND person=?',id,personId)

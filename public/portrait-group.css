@@ -1,0 +1,135 @@
+/* A portrait can share a wide screen with the directory or occupy a narrow panel. */
+.yr-group{
+  --yr-chart-1:#ff732f;--yr-chart-2:#6771d9;--yr-chart-3:#099985;--yr-chart-4:#bdcadb;--yr-chart-5:#b48eca;
+  --yr-light:#edf0f5;
+  container-type:inline-size;margin-top:12px
+}
+.yr-group-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.yr-group-cards section{
+  display:flex;flex-direction:column;justify-content:space-between;gap:8px;border:1px solid var(--yr-line);
+  border-radius:14px;padding:13px 16px;background:#fff;box-shadow:0 2px 6px #15284304
+}
+.yr-group-cards h4{margin:0;flex-wrap:wrap;gap:6px;font-size:1.08em}
+.yr-group-cards h4 svg{color:var(--yd-orange)}
+.yr-group-tiers button,.yr-group-talents button{color:#495970;font-size:.94em;border-radius:8px;line-height:1.35}
+.yr-group-cards button:hover,.yr-group-list button:hover{background:#fff7f1;color:var(--yd-burn)}
+.yr-group-cards button[aria-pressed=true]{background:var(--yd-peach);color:var(--yd-burn);box-shadow:inset 0 0 0 1px #ffb791}
+.yr-group-cards button[aria-pressed=true] :is(b,small){color:inherit}
+.yr-group-cards button:focus-visible,.yr-group-list button:focus-visible{outline-offset:-2px}
+.yr-tier-distribution{display:grid;grid-template-columns:29% minmax(0,1fr);align-items:center;gap:3%;flex:auto}
+.yr-tier-ring{display:grid;place-items:center;max-width:146px;justify-self:center;width:100%}
+.yr-tier-ring svg{width:100%;transform:rotate(-90deg)}
+.yr-tier-ring svg,.yr-tier-ring span{grid-area:1/1}
+.yr-tier-ring span{font-size:.85em;color:var(--yr-muted);text-align:center;pointer-events:none}
+.yr-tier-ring b{display:block;font-size:1.95em;color:var(--yd-ink);line-height:1.18;margin-bottom:3px}
+.yr-tier-ring circle{color:var(--tone);cursor:pointer;transition:stroke-width .15s,opacity .15s}
+.yr-tier-ring :is(circle:hover,.yr-highlight){stroke-width:19}
+.yr-tier-ring svg:has(.yr-highlight) circle:not(.yr-highlight,:hover){opacity:.35}
+.yr-tier-legend{display:grid;gap:2px}
+.yr-tier-legend button{display:grid;grid-template-columns:auto 1fr auto 3.5em;gap:6px;align-items:center;padding:5px 6px}
+.yr-tier-legend button b,.yr-tier-legend button small{text-align:right;font-size:1em;white-space:nowrap}
+.yr-tier-legend button span{min-width:6em}
+.yr-tier-legend button b{min-width:3.1em}
+.yr-tier-legend button>i,.yr-group-metric div span,.yr-group-split>div:first-child{background:var(--yr-light);border-radius:8px;height:7px}
+.yr-tier-legend i i,.yr-group-metric div i{display:block;height:100%;border-radius:inherit;background:var(--tone)}
+.yr-group [data-tier="核心骨干"],.yr-group-split :is(i,span):nth-child(1){--tone:var(--yr-chart-1)}
+.yr-group [data-tier="轻度参与"],.yr-group-split :is(i,span):nth-child(2){--tone:var(--yr-chart-2)}
+.yr-group [data-tier="常态活跃"],.yr-group-split :is(i,span):nth-child(3){--tone:var(--yr-chart-3)}
+.yr-group [data-tier="沉睡待激活"],.yr-group-split :is(i,span):nth-child(4){--tone:var(--yr-chart-4)}
+.yr-group-split :is(i,span):nth-child(5){--tone:var(--yr-chart-5)}
+.yr-group-split,.yr-group-related{padding:5px 1px;color:#53637a;font-size:.92em}
+.yr-group-split>div{display:flex}
+.yr-group-split>div:first-child{overflow:hidden;height:13px}
+.yr-group-split i{background:var(--tone)}
+.yr-group-split i+i{box-shadow:inset 2px 0 white}
+.yr-group-split>div:last-child{justify-content:space-between;flex-wrap:wrap;margin-top:8px;gap:4px}
+.yr-group-split span{white-space:nowrap}
+.yr-tier-legend span::before,.yr-group-split span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--tone)}
+.yr-group-split b,.yr-group-related b,.yr-group-cards button b{color:var(--yd-ink)}
+.yr-group-related{display:flex;flex-wrap:wrap;gap:6px 10px}
+.yr-group-related strong{width:100%;color:var(--yd-ink)}
+.yr-group-related b{white-space:nowrap}
+.yr-group-related i{display:inline-grid;place-items:center;width:1.45em;height:1.45em;background:#fff0e5;color:#bf4c1e;border-radius:5px;margin-right:5px;font-weight:650;font-style:normal}
+.yr-group-metric{display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:4px 10px;align-items:center;color:#53637a;font-size:.93em}
+.yr-group-metric>span{grid-row:span 2}
+.yr-group-metric>span b{display:block;font-size:1.55em;color:var(--yd-ink);line-height:1.25}
+.yr-group-metric div{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(2.2em,auto);align-items:center;gap:5px;--tone:var(--yr-chart-2)}
+.yr-group-metric div span{height:10px}
+.yr-group-metric div b{text-align:right}
+.yr-group-metric div+div{--tone:var(--yr-chart-3)}
+.yr-group-metric div+div b,.yr-group-list button b{color:#087760}
+.yr-group-attendance p{background:#fff6e9;color:#98520b;border-radius:6px;padding:5px 7px;margin:0;font-size:.86em}
+.yr-group-talents>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;flex:auto}
+.yr-group-talents button{grid-column:span 2;background:#fff5e8;color:#9a5007;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.yr-group-talents button:nth-child(2){background:#eaf8f5;color:#076d60}
+.yr-group-talents button:nth-child(3){background:#f2f1ff;color:#5541a8}
+.yr-group-talents button:nth-child(4){grid-column:span 4;background:#fff1eb;color:#b74514}
+.yr-group-talents button:nth-child(5){background:#eff5ff;color:#30579f}
+.yr-group-talents button:hover{box-shadow:inset 0 0 0 1px #ffb791}
+.yr-group-talents button span{display:flex;align-items:center;gap:4px}
+.yr-group-talents button span+span{color:#657287;align-items:baseline}
+.yr-group-talents b{font-size:1.48em;line-height:1.2}
+.yr-group-talents button span+span svg{align-self:center;margin-left:auto}
+.yr-group-filters,.yr-group-switch,.yr-group-current{display:flex;align-items:center;gap:8px}
+.yr-group-filters{margin:16px 0 10px;flex-wrap:wrap}
+.yr-group-filters h4{margin:0 auto 0 0}
+.yr-group-switch,.yr-group-filters select,.yr-group-current{font-size:.92em}
+.yr-group-switch{border-radius:9px;background:#f3f5f7;padding:3px;gap:2px;color:#5d6b7e}
+.yr-group-switch button{padding:4px 9px;border-radius:7px;font-weight:600}
+.yr-group-switch button[aria-pressed=true]{background:white;color:var(--yd-burn);box-shadow:0 1px 3px #24364b1c}
+.yr-group-filters select{min-height:34px;cursor:pointer;max-width:100%;border:1px solid #d8dfe7;background:white;border-radius:8px;padding:4px 8px}
+.yr-group-current{color:#53637a;justify-content:flex-end;margin:-2px 0 8px}
+.yr-group-current button{color:var(--yd-burn);font-weight:600}
+.yr-group-list>div,.yr-group-list button{
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 17% 14% 14% 11% 12%;gap:4px;
+  width:100%;padding:10px 12px;text-align:right;color:#4c5c72;font-size:.94em
+}
+.yr-group-list>div{position:sticky;top:0;background:#f5f7f9;font-size:.9em;font-weight:600;border-radius:8px}
+.yr-group-list button{border-bottom:1px solid var(--yr-line)}
+.yr-group-list>div span:first-child,.yr-group-who{text-align:left}
+.yr-group-list button>span:nth-child(2) small{display:block}
+.yr-group-who strong{color:var(--yd-ink);font-size:1.07em}
+.yr-group-who>span+span{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:.9em;margin-top:4px;color:#53637a}
+.yr-group-who>span+span span{color:#485f96;border-radius:5px;background:#f0f4fb;padding:2px 5px}
+.yr-group-who>span+span span+span{color:#187968;background:#e9f7f4}
+
+@media(min-width:991px) and (max-height:930px){
+  .yr-group-cards section{padding-block:10px;gap:6px}
+  .yr-group-filters{margin-top:10px}
+}
+@media(min-width:991px) and (max-height:745px){
+  .yr-group{margin-top:8px}
+  .yr-group-cards{gap:8px}
+  .yr-group-tiers button{padding-block:3px}
+  .yr-group-talents button{padding-block:6px}
+  .yr-group-attendance p{padding-block:3px}
+  .yr-group-cards section{gap:4px;padding-block:8px}
+}
+@container (max-width:808px){
+  .yr-group-cards section{padding-inline:12px}
+  .yr-group-talents button{padding-inline:8px}
+  .yr-group-talents span:first-child svg{display:none}
+  .yr-tier-legend button{padding-inline:3px;gap:4px}
+}
+@container (max-width:700px){
+  .yr-group-cards{grid-template-columns:1fr}
+  .yr-group-cards section{padding:12px}
+  .yr-group-tiers button{min-height:33px}
+  .yr-group-list>div{display:none}
+  .yr-group-list button{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 4px;gap:10px 4px;font-size:13px;text-align:center}
+  .yr-group-list button>span:first-child{grid-column:span 3}
+  .yr-group-list button>span:nth-child(2){text-align:right}
+  .yr-group-list button [data-label]::before{display:block;content:attr(data-label);font-size:12px;margin-bottom:3px;color:var(--yr-muted)}
+}
+@container (max-width:350px){
+  .yr-tier-distribution{grid-template-columns:1fr;gap:6px}
+  .yr-tier-ring{max-width:112px}
+}
+@container (max-width:410px){
+  .yr-group-filters h4{width:100%}
+  .yr-group-filters select{flex:1;min-width:0}
+  .yr-group-talents button{padding:6px}
+  .yr-group-talents button span:first-child{font-size:12px}
+  .yr-group-tiers button{padding:5px 3px;gap:4px;font-size:12px}
+  .yr-group-list button [data-label]:last-child::before{content:"荣誉/持证"}
+}

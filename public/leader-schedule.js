@@ -53,10 +53,14 @@ export function reviewedEvents(data,{events=activitySchedule(data)}={}){
   return [...rows.values()].sort((a,b)=>dateOf(b).localeCompare(dateOf(a)))
 }
 
+export function trainingSchedule(sessions,now=Date.now()){
+  return split(sessions,t=>t.completed,now)
+}
+
 export function leaderSchedule(data,now=Date.now()){
   const requests=data.events.filter(e=>['待审批','已驳回'].includes(e.status))
   const events=activitySchedule(data,now)
-  const training=split(data.trainingHub.sessions,t=>t.completed,now)
+  const training=trainingSchedule(data.trainingHub.sessions,now)
   const unfinished=events.past.filter(e=>!e.isSample&&e.status!=='已结算')
   return {events,training,requests,unfinished,nextChange:Math.min(events.nextChange,training.nextChange)}
 }

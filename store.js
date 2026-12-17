@@ -30,6 +30,9 @@ function openStore(dbPath) {
   if(!all('PRAGMA table_info(registrations)').some(c=>c.name==='trial')){
     db.exec('ALTER TABLE registrations ADD COLUMN trial INTEGER NOT NULL DEFAULT 0')
   }
+  if(!all('PRAGMA table_info(registrations)').some(c=>c.name==='registeredAt')){
+    db.exec('ALTER TABLE registrations ADD COLUMN registeredAt TEXT')
+  }
   const changes=db.prepare('SELECT total_changes() AS n')
   const instance=randomUUID()
   let commit=0

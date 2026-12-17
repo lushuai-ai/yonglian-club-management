@@ -1,0 +1,106 @@
+/* The member panel can be much narrower than the page beside the club directory. */
+.yr-person{
+  --yr-booked:#6771d9;--yr-visited:#099985;
+  container:yr-person / inline-size;display:grid;gap:var(--yr-gap);grid-template-columns:minmax(0,1fr);margin-top:12px
+}
+.yr-person>header{
+  display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;
+  background:linear-gradient(105deg,#fff4ea,#fffdfb);border:1px solid #ffe4d2;border-radius:12px;padding:12px var(--yr-gap)
+}
+.yr-person-avatar{
+  grid-row:1/5;display:grid;place-items:center;width:2.25em;aspect-ratio:1;align-self:start;border-radius:50%;
+  font-size:1.6em;font-weight:650;background:linear-gradient(135deg,#ff873c,#f05218);color:white
+}
+.yr-person-head,.yr-person-identity,.yr-person-tags,.yr-person-clubs,.yr-person-kpis dt,.yr-person-head button{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.yr-person-head{justify-content:space-between}
+.yr-person-identity h3{font-size:1.3em}
+.yr-person-identity b,.yr-person-tags>*,.yr-person-clubs span{font-size:.9em;font-weight:550;padding:3px 8px;border-radius:6px}
+.yr-person-identity b{color:#a53d10;background:#ffe4d1}
+.yr-person-head button{gap:2px;color:var(--yd-burn);font-weight:600;font-size:.95em;min-height:28px}
+.yr-person-head button:hover{text-decoration:underline}
+.yr-person-tags,.yr-person-clubs,.yr-person>header>p{margin-top:6px}
+.yr-person-meta{display:flex;gap:4px 16px;flex-wrap:wrap}
+.yr-person-tags b{font-weight:650;color:white;background:#bc470e}
+.yr-person-tags [data-tier="常态活跃"]{background:#067766}
+.yr-person-tags [data-tier="轻度参与"]{background:#3d64b2}
+.yr-person-tags [data-tier="沉睡待激活"]{background:#606e82}
+.yr-person-tags span{color:#3657a3;background:#eaf0ff}
+.yr-person>header .yr-person-tags span:nth-of-type(2n),.yr-person-tags .yr-person-visited{color:#057058;background:#def6ee}
+.yr-person>header .yr-person-tags span:nth-of-type(3n),.yr-person-tags .yr-person-trial{color:#6245af;background:#f0ebff}
+.yr-person-tags .yr-person-muted{color:#556579;background:#edf0f5}
+.yr-person-tags .yr-person-upcoming{color:#9a490d;background:#fff1dd}
+.yr-person-clubs span{border:1px solid #e5e8ed;background:white;color:#495871;font-weight:500}
+.yr-person-clubs b{padding-right:6px;margin-right:6px;border-right:1px solid var(--yr-line);color:var(--yr-muted);font-weight:500}
+.yr-person-clubs .yr-person-selected{border-color:#ffb089;color:#a53d10}
+.yr-person-kpis,.yr-person-community{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;color:#55657b;font-size:.93em}
+.yr-person-kpis>div,.yr-person-community{border-radius:10px;padding:10px 12px;background:#f6f8fb}
+.yr-person-kpis>div{--accent:#ff682c;background:#fff5ee}
+.yr-person-kpis>div:nth-child(2){--accent:var(--yr-visited);background:#edf9f6}
+.yr-person-kpis>div:nth-child(3){--accent:#6771d9;background:#f2f3ff}
+.yr-person-kpis>div:nth-child(4){--accent:#b9770a;background:#fff8e9}
+.yr-person-kpis dt{font-size:1.06em;font-weight:600;gap:5px}
+.yr-person-kpis svg{color:var(--accent)}
+.yr-person-kpis dd:last-child{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.yr-person-rate{display:block;flex:1;min-width:24px;background:#28334615;border-radius:5px;height:6px;margin-left:3px}
+.yr-person-rate i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.yr-person-kpis dd:first-of-type{margin:4px 0}
+.yr-person-kpis strong{font-size:1.58em;color:var(--yd-ink)}
+.yr-person-kpis strong+strong{margin-left:7px}
+.yr-person>section+section{padding-top:var(--yr-gap);border-top:1px solid var(--yr-line)}
+.yr-person h4{display:flex;align-items:center;gap:7px;font-size:1.07em;margin:0 0 10px}
+.yr-person h4:before{content:'';background:var(--yd-orange);width:3px;height:1em;border-radius:2px}
+.yr-person-chart{border:1px solid var(--yr-line);border-radius:12px;padding:12px var(--yr-gap) 8px}
+.yr-person-chart h4{flex-wrap:wrap}
+.yr-person-chart h4 small{margin-left:4px}
+.yr-person-legend,.yr-person-legend span{display:flex;align-items:center;gap:5px}
+.yr-person-legend{margin-left:auto;gap:14px;font-size:.86em;color:#53637a;font-weight:500}
+.yr-person-legend span:before{content:'';width:9px;height:9px;border-radius:3px;background:var(--yr-booked)}
+.yr-person-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));text-align:center}
+.yr-person-months>div{padding-top:17px;border-radius:6px}
+.yr-person-months>div:hover{background:#f5f7fa}
+.yr-person-months>div>div{
+  height:4em;display:flex;align-items:flex-end;justify-content:center;gap:6%;
+  border-bottom:1px solid #d8dfe7;background:linear-gradient(#edf0f5 1px,transparent 1px) 0 0/100% 50%
+}
+.yr-person-months>div>div span{position:relative;border-radius:4px 4px 0 0;width:min(24%,16px);background:var(--yr-booked)}
+.yr-person-months b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;color:#4a53b8}
+.yr-person-months>div>div span+span,.yr-person-legend span+span:before{background:var(--yr-visited)}
+.yr-person-months span+span b{color:#067766}
+.yr-person-months small{display:block;margin-top:5px;white-space:nowrap}
+.yr-person-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--yr-gap)}
+.yr-person-pair>div+div{border-left:1px solid var(--yr-line);padding-left:var(--yr-gap)}
+.yr-person h5{margin:0 0 6px;font-size:.93em;color:#56657b}
+.yr-person article+article{border-top:1px dashed var(--yr-line);margin-top:10px;padding-top:10px}
+.yr-person-log article{position:relative;padding-left:15px}
+.yr-person-log article:before{content:'';position:absolute;left:0;margin-top:.45em;width:8px;height:8px;border-radius:50%;background:#b8c2d1}
+.yr-person-log article[data-attended=true]:before{background:var(--yr-visited)}
+.yr-person .yr-person-teaching{color:#057058;margin-top:9px}
+.yr-person-community dd{font-size:1.11em;font-weight:650;color:var(--yd-ink);margin-top:2px}
+@container yr-person (max-width:660px){
+  .yr-person-kpis,.yr-person-community{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container yr-person (max-width:490px){
+  .yr-person>header,.yr-person-kpis>div{padding:9px}
+  .yr-person>header{column-gap:8px}
+  .yr-person-avatar{grid-row:1;font-size:1.25em}
+  .yr-person>header>:nth-child(n+3){grid-column:1/-1}
+  .yr-person-head{align-items:flex-start;gap:3px}
+  .yr-person-head button{margin-left:auto}
+  .yr-person-meta{column-gap:10px}
+  .yr-person-tags,.yr-person-clubs,.yr-person-identity{gap:5px}
+  .yr-person-kpis{gap:6px}
+  .yr-person-kpis strong{font-size:1.36em}
+  .yr-person-kpis strong+strong{margin-left:1px}
+  .yr-person-chart{padding:9px 4px}
+  .yr-person-months>div>div{gap:16%}
+  .yr-person-months b{font-size:10px;white-space:nowrap}
+  .yr-person-months small span{display:none}
+  .yr-person-legend{gap:8px}
+  .yr-person-pair{grid-template-columns:minmax(0,1fr)}
+  .yr-person-pair>div+div{border-left:none;padding-left:0}
+}
+@container yr-person (max-width:380px){
+  .yr-person-months{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:8px}
+  .yr-person-months>div>div{height:3em}
+  .yr-person-months small span{display:inline}
+}

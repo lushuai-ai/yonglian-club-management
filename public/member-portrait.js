@@ -1,88 +1,46 @@
-// The roster is already deduplicated by person ID. Scope each record once,
-// even when several of the member's clubs hosted the same activity.
-export function portraitRows(rows,profiles,club){
-  const inScope=row=>!club||row.clubIds.includes(club)
-  return rows.map(({id,name,clubs})=>{
-    const profile=profiles?.[id]
-    const activities=(profile?.activities||[]).filter(inScope)
-    const trainings=(profile?.trainings||[]).filter(inScope)
-    const honors=(profile?.honors||[]).filter(inScope)
-    return {id,name,clubs,activities,trainings,honors,
-      activitySignups:activities.filter(r=>r.registered).length,
-      activityVisits:activities.filter(r=>r.attended).length,
-      trainingSignups:trainings.filter(r=>r.registered).length,
-      trainingVisits:trainings.filter(r=>r.attended).length}
-  })
+import {portraitMetrics} from './portrait-metrics.js'
+import {groupPortrait} from './portrait-group.js'
+import {personPortrait} from './portrait-person.js'
+
+export function portraitRows(rows,profiles,club=''){
+  const result=new Map()
+  for(const {id,name,clubs=new Map()} of rows){
+    if(result.has(id))continue
+    const source=profiles?.[id]||{}
+    const affiliations=source.affiliations||[...clubs.values()]
+    if(club&&affiliations.length&&!affiliations.some(c=>c.id===club))continue
+    const metrics=portraitMetrics({...source,affiliations},club)
+    result.set(id,{id,name,clubs:new Map(affiliations.map(c=>[c.id,c])),...metrics})
+  }
+  return [...result.values()]
 }
 
-function comparison(rows,individual,{count,icon}){
-  const sum=key=>rows.reduce((n,p)=>n+p[key],0)
-  const values=[sum('activitySignups'),sum('activityVisits'),sum('trainingSignups'),sum('trainingVisits')]
-  const scale=Math.max(1,...values)
-  function bar(label,n,tone){
-    return `<div class="yr-bar ${tone}">${label}<span aria-hidden="true"><i style="width:${100*n/scale}%"></i></span><b>${count(n)}</b></div>`
-  }
-  function group(symbol,title,signup,attended){
-    return `<section><h4>${icon(symbol,17)}${title}<small>${individual?'场':'人次'}</small></h4>
-      ${bar('报名',signup,'yr-signups')}${bar('实际参与',attended,'yr-visits')}</section>`
-  }
-  return `<div class="yr-compare">${group('calendar','活动',values[0],values[1])}${group('training','训练',values[2],values[3])}</div>`
+// Visitors to a club need not be members of that club. Include them only in
+// its visitor indicator, not in the club's member list or participation rates.
+export function visitors(profiles,club){
+  if(!club)return undefined
+  return Object.values(profiles||{}).filter(p=>[...(p.activities||[]),...(p.trainings||[])]
+    .some(r=>r.trial&&r.attended&&r.clubIds.includes(club))).length
 }
 
-function overview(rows,{esc,count,icon}){
-  const groups=['活动和训练','仅活动','仅训练','暂无参与'].map(label=>({label,n:0}))
-  for(const p of rows)groups[(p.activityVisits?0:2)+(p.trainingVisits?0:1)].n++
-  const active=rows.filter(p=>p.activities.length+p.trainings.length+p.honors.length)
-  const visits=p=>p.activityVisits+p.trainingVisits
-  const registrations=p=>p.activitySignups+p.trainingSignups
-  active.sort((a,b)=>visits(b)-visits(a)||registrations(b)-registrations(a)||a.id.localeCompare(b.id))
-  return `<section class="yr-distribution">
-      <h4>参与分布<small>${count(rows.length-groups[3].n)} 人实际参与</small></h4>
-      <div aria-hidden="true">${groups.map(g=>`<i style="flex:${g.n}"></i>`).join('')}</div>
-      <div>${groups.map(g=>`<span>${g.label} <b>${count(g.n)}</b> 人</span>`).join('')}</div>
-    </section>
-    <h4>会员明细<small>${count(active.length)} 人有报名、参与或荣誉记录</small></h4>
-    ${active.length?`<div class="yr-participation">
-      <div>会员<span>活动报名 / 参与</span><span>训练报名 / 参与</span><span>关联荣誉</span></div>
-      ${active.map(p=>`<button data-portrait-pick="${esc(p.id)}">
-        <span>${esc(p.name)} ${icon('right',14)}<small>${esc(p.id)}</small></span>
-        <span>${count(p.activitySignups)} / <b>${count(p.activityVisits)}</b></span>
-        <span>${count(p.trainingSignups)} / <b>${count(p.trainingVisits)}</b></span>
-        <span>${count(p.honors.length)} 项</span>
-      </button>`).join('')}
-    </div>`:'<p class="yr-empty">暂无会员参与记录</p>'}`
-}
-
-function detail(person,{esc,count,icon,names}){
-  const info=parts=>parts.filter(Boolean).map(esc).join(' · ')
-  const labels=r=>r.clubIds.map(id=>names.get(id)||id).join('、')
-  function sessions(title,records){
-    return `<section><h4>${title}<small>${count(records.length)} 场</small></h4>
-      ${records.map(r=>`<article>
-        <div><strong>${esc(r.title)}</strong><p>${info([r.date,r.slot,labels(r)])}</p></div>
-        <div class="yr-attendance">${r.registered?'<span>已报名</span>':''}${r.attended?'<b>已参与</b>':'<small>未签到</small>'}</div>
-      </article>`).join('')||'<p>暂无报名或参与记录</p>'}</section>`
-  }
-  return `<div class="yr-participant">
-    <section><h4>关联荣誉<small>${count(person.honors.length)} 项</small></h4>
-      ${person.honors.map(h=>`<article class="yr-award">
-        ${icon('honor',20)}<div><strong>${esc(h.name)}</strong>
-        <p>${info([h.personal?'个人荣誉':'所参与活动的集体荣誉',h.activityName,labels(h)])}</p>
-        <p>${info([h.date,h.level,h.issuer])}</p></div>
-      </article>`).join('')||'<p>暂无关联荣誉</p>'}
-    </section>
-    ${sessions('活动场次',person.activities)}
-    ${sessions('训练场次',person.trainings)}
-  </div>`
+export function updatePortraitFilters(filters,key,value){
+  if(key==='clear')return {}
+  if(key==='recorded')return {...filters,recorded:value==='recorded'}
+  if(key==='tag')return {...filters,tag:value}
+  return {...filters,[key]:filters[key]===value?'':value}
 }
 
 export function portraitContent(rows,person,helpers){
   const {esc,names,club}=helpers
   if(!rows.length)return '<p class="yr-empty">当前俱乐部暂无会员</p>'
-  return `<div class="yr-portrait-title"><h3>${person?esc(person.name)+' · '+esc(person.id):'会员参与概览'}</h3>
-      ${person?'<button data-portrait-pick="">查看全部会员画像</button>':''}</div>
-    ${person?.clubs?.size?`<p>所属俱乐部　${[...person.clubs.values()].map(c=>esc(c.name)).join('、')}</p>`:''}
-    <p>${esc(names.get(club)||'全部俱乐部')} · 2026 年 · 实际参与按签到及负责人确认的归档活动统计。</p>
-    ${comparison(person?[person]:rows,!!person,helpers)}
-    ${person?detail(person,helpers):overview(rows,helpers)}`
+  return `<div class="yr-portrait-scope">
+    <div><strong>${person?'单人画像':'群体画像'}</strong>${esc(names.get(club)||'全部俱乐部')} · 2026 年</div>
+    <p>以下个人行为基于线上实名报名、签到及已确认归档活动统计，不含上半年未到个人的月度汇总台账。</p>
+    <details><summary>统计规则</summary>
+      <p>顶部参训总人次含上半年汇总和下半年已完成场次。画像逐人去重，按有效报名、实际签到及负责人确认的归档活动分别计数。跨队体验仅计实际参与，单队时单列到本会体验的人数。</p>
+      <p>活动与训练均有实到、累计实到至少 3 次、有个人或参与活动的集体荣誉、参与授课，满足任一项即为核心骨干。其余实到 1–2 次为常态活跃。仅有报名、每日签到或社区发帖互动为轻度参与，其余为沉睡待激活。</p>
+      <p>履约率按实到除以报名计算，无报名显示“—”。所有报名均已实到标记为高履约。活动或训练履约率低于 50% 且有已结束场次未到时提示跟进。最近活跃仅取有日期的本人行为，未记录时间的点赞不推算日期。</p>
+      <p>单队按本会会员筛选，只计对应俱乐部的记录。跨会结构保留其他会籍。组织按名册原始归属统计，拔协、摄协等单列在其他类别。教练、证书只按明确的人员绑定关联。</p>
+    </details>
+  </div>${person?personPortrait(person,helpers):groupPortrait(rows,helpers)}`
 }

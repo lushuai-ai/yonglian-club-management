@@ -4,7 +4,7 @@
 // score at selection and never feeds back into the score itself.
 const {year,dateCN}=require('./store')
 const directory=require('./directory')
-const {profiles}=require('./member-profiles')
+const {profiles,participation}=require('./member-profiles')
 const rules=Object.freeze({activity:10,training:2,daily:1})
 const ended=new Set(['待结算','结算待审','结算退回','已结算'])
 const inYear=date=>date?.startsWith(year+'-')
@@ -102,7 +102,7 @@ function nominations(s,clubId,context){
   const {ids,limit,used}=quota(s,clubId,context.memberships)
   const records=latest(s,clubId)
   const blocked=unavailable(s)
-  const data=profiles(s,{...context,clubId})
+  const data=participation(s,{...context,clubId})
   const rows=context.people.filter(p=>ids.has(p.id)).map(({id,name})=>
     ({id,name,...data[id],nomination:records.get(id)||null,
       blocked:blocked.has(id)&&!['待审核','已通过'].includes(records.get(id)?.status)}))
@@ -131,8 +131,8 @@ function adminBoard(s){
   const context={...directory.roster(s),orders:s.orders(),trainingHub:require('./training').info(s).trainingHub,
     honors:[...require('./achievements').list(s).honors,...require('./achievements').importedHonors(s.seed)]}
   const result=board(s,null,context)
-  const data=profiles(s,{...context,sessions:context.trainingHub.sessions})
   const records=latest(s)
+  const data=profiles(s,{...context,...context.trainingHub,scores:result,proposals:records})
   for(const row of result.rows){
     row.profile=data[row.id]
     row.nomination=records.get(row.id)||null
@@ -185,4 +185,4 @@ function act(s,input){
   }
   return adminBoard(s)
 }
-module.exports={init,reset,board,nominations,act}
+module.exports={init,reset,board,nominations,latest,act}
