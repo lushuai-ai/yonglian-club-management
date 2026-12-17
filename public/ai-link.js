@@ -18,7 +18,6 @@
 //   {type:'card',card:'camera'}                    请会员拍动作
 //   {type:'end',reason}                            断了
 //
-// 换成自己的：新建 ai-link-xxx.js 导出同样的 createLink，把下面的 demo 换掉。
-const which=new URLSearchParams(location.search).get('ai')==='live'?'live':'demo'
-export const demo=which==='demo'
-export const createLink=async options=>(await import('./ai-link-'+which+'.js')).createLink(options)
+// 换成自己的：新建 ai-link-xxx.js 导出同样的 createLink，把下面的 live 换掉。
+// 服务端开了语音且今天额度没用完，就用 live，否则用示范对话。地址加 ?ai=demo 可强制示范。
+export const createLink=async ({live,...options})=>(await import('./ai-link-'+(live?'live':'demo')+'.js')).createLink(options)

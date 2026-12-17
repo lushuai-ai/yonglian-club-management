@@ -98,6 +98,20 @@ test('通话：转发声音，工具存档案和查活动，不会自己报名�
   await result('find_activity')
   const state=await (await fetch('http://'+host+'/api/state?role=M001')).json()
   const shown=got.find(m=>m.card==='activity')
+  // 记账：第一句带用量，第二句没给用量按两分钱记。超过上限就挂断，当天不再接通。
+  cloud.send(JSON.stringify({type:'response.done',response:{usage:{input_tokens_details:{text_tokens:1000,audio_tokens:200},output_tokens_details:{text_tokens:20,audio_tokens:64}}}}))
+  const home=()=>fetch('http://'+host+'/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'M002',action:'coach.home'})}).then(r=>r.json())
+  let money
+  for(let i=0;i<50&&!(money=(await home()).call).spent;i++);
+  assert.deepEqual([money.on,money.limit],[true,3])
+  assert.equal(money.spent,Math.round((.04+.003+.006+.0006+.0064)*1000)/1000)
+  process.env.YL_CALL_BUDGET='0.06'
+  t.after(()=>delete process.env.YL_CALL_BUDGET)
+  cloud.send(JSON.stringify({type:'response.done'}))
+  assert.match((await until(()=>got.find(m=>m.t==='end'))).reason,/额度用完/)
+  assert.equal((await home()).call.on,false)
+  const late=new WebSocket('ws://'+host+'/api/coach-call?role=M001',{headers:{Origin:'http://'+host}})
+  assert.equal(await new Promise(r=>{late.onopen=()=>r('通了');late.onerror=()=>r('没通')}),'没通')
   if(shown.options.length)assert.ok(state.showcase.every(e=>!e.signups.some(x=>x.id==='M001')))
   page.close()
 })

@@ -23,8 +23,10 @@ const sports=[
 ]
 
 function init(s){
-  s.db.exec('CREATE TABLE IF NOT EXISTS coach_profile(person TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL)')
+  s.db.exec(`CREATE TABLE IF NOT EXISTS coach_profile(person TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS coach_spend(day TEXT PRIMARY KEY, yuan REAL NOT NULL, turns INTEGER NOT NULL)`)
 }
+// 花费记录不随样本重置清空，免得绕过每日上限。
 function reset(s){s.db.exec('DELETE FROM coach_profile')}
 const get=(s,person)=>JSON.parse(s.one('SELECT data FROM coach_profile WHERE person=?',person)?.data||'{}')
 
@@ -87,12 +89,6 @@ async function ask(s,system,content,max){
   }catch(e){fail(e.name==='TimeoutError'?'等太久了，请再试一次':'教练暂时没连上，请再试一次',502)}
 }
 const card=()=>tips.map(([a,b])=>a+'：'+b).join('\n')
-// 实时语音连不上时的文字兜底。
-async function chat(s,person,text){
-  if(typeof text!=='string'||!text.trim()||text.length>200)fail('请输入一句话，200 字以内')
-  const {plan:mine,missing:need}=view(get(s,person))
-  return {text:(await ask(s,persona(mine,need),text.trim().replace(/\d{7,}/g,'[已隐去]'),200)).trim().slice(0,300)}
-}
 const persona=(mine,need)=>`你是俱乐部的 AI 网球教练，像朋友面对面聊天。每次最多两句，每句不超过 20 个字，不用列表和符号。
 讲动作只用下面的要点，没有的就说请现场教练看看：
 ${card()}
@@ -125,10 +121,9 @@ async function swing(s,person,image){
 async function act(s,input,personId){
   if(!['M001','M002'].includes(input.role))fail('请用会员或负责人身份',403)
   switch(input.action){
-    case 'coach.home':return {...view(get(s,personId)),call:!!require('./coach-call').settings(),levels,aches,sports:sports.map(x=>x.name)}
+    case 'coach.home':return {...view(get(s,personId)),call:require('./coach-call').budget(s),swing:!!models.settings(s),levels,aches,sports:sports.map(x=>x.name)}
     case 'coach.save':return s.transaction(()=>save(s,personId,input.profile||{}))
     case 'coach.forget':return s.transaction(()=>{s.run('DELETE FROM coach_profile WHERE person=?',personId);return view({})})
-    case 'coach.chat':return chat(s,personId,input.text)
     case 'coach.swing':return swing(s,personId,input.image)
   }
   fail('未知的教练操作')

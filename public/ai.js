@@ -1,4 +1,4 @@
-import {createLink,demo} from './ai-link.js'
+import {createLink} from './ai-link.js'
 import {frames} from './ai-sound.js'
 import {reportPhoto} from './photo.js'
 const root=document.querySelector('#ai'),notice=document.querySelector('#notice')
@@ -13,8 +13,8 @@ const icon={
   log:svg('<path d="M5 5h14v11H11l-4 4v-4H5ZM9 9h6M9 12.5h4"/>'),keys:svg('<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14.5h8"/>')
 }
 const poses=['hello','listen','think','talk0','talk1','happy','look','sorry']
-const asks=[['帮我定个练习计划','plan'],['正手老下网怎么办',''],['看看我的动作','camera'],role==='M001'?['这周有网球活动吗','']:['报备一场活动','report']]
-let home,club,link,app,call=false,saying='',fresh=true,log=[],hold,quietTimer
+const rehearse=params.get('ai')==='demo'
+let demo=true,home,club,link,app,call=false,saying='',fresh=true,log=[],hold,quietTimer
 
 async function request(url,options){
   let res
@@ -236,9 +236,13 @@ function tell(text){
 
 // —— 页面 ——
 function paint(){
+  const asks=[['帮我定个练习计划','plan'],['正手老下网怎么办',''],home.swing?['看看我的动作','camera']:['发球老不进怎么办',''],role==='M001'?['这周有网球活动吗','']:['报备一场活动','report']]
+  // 没接看图模型时，会员没有可拍的，负责人的相机直接用来报备。
+  const snap=home.swing?'snap':role==='M002'?'report':''
+  const lens=snap?`<button type="button" data-do="${snap}" class="round" aria-label="${snap==='report'?'拍照报备活动':'拍照或选视频'}">${icon.camera}</button>`:''
   root.innerHTML=`<div class="app" data-view="home" data-pose="hello">
     <div class="court"></div>
-    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>AI 教练</h1>${demo?'<small>示范对话</small>':''}<button data-do="log" class="log-btn" aria-label="聊天记录">${icon.log}</button></header>
+    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>AI 教练</h1>${demo?'<small>示范对话</small>':role==='M002'?`<small>今日语音 ${home.call.spent.toFixed(2)} / ${home.call.limit} 元</small>`:''}<button data-do="log" class="log-btn" aria-label="聊天记录">${icon.log}</button></header>
     <main>
       <button class="coach" data-do="poke" aria-label="小教练"><i class="ring"></i><i class="shade"></i>${poses.map(p=>`<img src="/coach-${p}.webp" data-p="${p}" alt="" draggable="false">`).join('')}</button>
       <div class="words"><p class="you"></p><p class="say" aria-live="polite"></p></div>
@@ -246,10 +250,10 @@ function paint(){
       <div class="asks">${asks.map(([t,d])=>`<button ${d?`data-do="${d}"`:`data-ask="${esc(t)}"`}>${esc(t)}</button>`).join('')}</div>
     </main>
     <footer>
-      <form><button type="button" data-do="snap" class="round" aria-label="拍照或选视频">${icon.camera}</button>
+      <form class="${lens?'':'plain'}">${lens}
         <input name="line" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="发消息，或点话筒说" aria-label="给教练发消息">
         <button class="round send" aria-label="发送">${icon.send}</button><button type="button" data-do="call" class="round mic" aria-label="和小教练说话">${icon.mic}</button></form>
-      <div class="calling"><button data-do="snap" class="round" aria-label="拍动作">${icon.camera}</button><p class="status" role="status"></p><button data-do="call" class="hang" aria-label="挂断">${icon.close}</button></div>
+      <div class="calling">${lens||'<i class="gap"></i>'}<p class="status" role="status"></p><button data-do="call" class="hang" aria-label="挂断">${icon.close}</button></div>
     </footer>
     <input type="file" data-file="swing" accept="video/*,image/jpeg,image/png" hidden>
     <input type="file" data-file="report" accept="image/jpeg,image/png,image/webp" hidden>
@@ -313,7 +317,9 @@ async function open(){
   root.innerHTML='<p class="boot">正在打开…</p>'
   ;[home,club]=await Promise.all([act('coach.home'),request('/api/state?role='+role+(member?'&member='+encodeURIComponent(member):''))])
   home.name=club.people.find(p=>p.id===(club.personId||role))?.name||''
-  link=await createLink({role,member,act,emit:receive})
+  if(rehearse)home.swing=true
+  demo=rehearse||!home.call.on
+  link=await createLink({role,member,act,emit:receive,live:!demo})
   paint()
 }
 // 切到后台就挂断，不在口袋里继续收音。

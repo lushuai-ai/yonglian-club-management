@@ -1,5 +1,5 @@
 // 实时语音版，12-17 用合成语音试通。连本服务的 /api/coach-call，密钥只在服务端。
-// 地址后面加 ?ai=live 使用，需要配置 YL_CALL_URL / YL_CALL_NAME / YL_CALL_KEY。
+// 配置后自动启用：需要 YL_CALL_URL / YL_CALL_NAME / YL_CALL_KEY。
 import {sound,player,microphone} from './ai-sound.js'
 export function createLink({role,member,act,emit}){
   let ws,ready=null,out,stopMic,mode='',speaking=false
@@ -49,10 +49,7 @@ export function createLink({role,member,act,emit}){
     },
     async text(text){
       try{await connect();out.hush();set('think');ws.send(JSON.stringify({text}))}
-      catch{
-        try{emit({type:'say',text:(await act('coach.chat',{text})).text})}catch(err){emit({type:'end',reason:err.message})}
-        emit({type:'say.end'})
-      }
+      catch(err){emit({type:'end',reason:err.message})}
     },
     interrupt(){out?.hush();speaking=false;emit({type:'say.end'});set('listen')},
     stop:close,

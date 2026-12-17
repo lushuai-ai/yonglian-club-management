@@ -12,6 +12,19 @@ function settings(){
   url.searchParams.set('model',name)
   return {url:url.href,key:process.env.YL_CALL_KEY}
 }
+// 每元百万 token：文字入、声音入、文字出、声音出。默认是 qwen-audio-3.0-realtime-flash 在 UCloud 的标价，换模型要一起改。
+const prices=()=>(process.env.YL_CALL_PRICES||'3,30,30,100').split(',').map(Number)
+function budget(s){
+  const limit=Number(process.env.YL_CALL_BUDGET||3)
+  const spent=s.one('SELECT yuan FROM coach_spend WHERE day=?',dateCN().slice(0,10))?.yuan||0
+  return {on:!!settings()&&spent<limit,spent:Math.round(spent*1000)/1000,limit}
+}
+function charge(s,usage){
+  const p=prices(),a=usage?.input_tokens_details||{},b=usage?.output_tokens_details||{}
+  // 没给明细时按一句两分钱记，宁可多记。
+  const yuan=usage?((a.text_tokens||0)*p[0]+(a.audio_tokens||0)*p[1]+(b.text_tokens||0)*p[2]+(b.audio_tokens||0)*p[3])/1e6:.02
+  s.run('INSERT INTO coach_spend VALUES(?,?,1) ON CONFLICT(day) DO UPDATE SET yuan=yuan+excluded.yuan,turns=turns+1',dateCN().slice(0,10),yuan)
+}
 const tool=(name,description,properties={},required=[])=>({type:'function',name,description,parameters:{type:'object',properties,required}})
 const tools=[
   tool('save_profile','会员说到年龄、打过没有、一周能练几次、哪里不舒服、想练什么时，马上保存。只填他说过的，没说的不要填。明确说没有不舒服时 discomfort 填空数组。返回还缺什么，或者算好的计划。',{
@@ -52,7 +65,7 @@ function upgrade(s,req,socket){
   if(!['M001','M002'].includes(role))return refuse('403 Forbidden')
   let person
   try{person=require('./directory').demoPerson(s,role,url.searchParams.get('member'))}catch{return refuse('403 Forbidden')}
-  if(!config)return refuse('503 Service Unavailable')
+  if(!config||!budget(s).on)return refuse('503 Service Unavailable')
   const page=accept(req,socket)
   if(!page)return
   calls.get(person)?.()
@@ -76,7 +89,8 @@ function upgrade(s,req,socket){
   const timer=setInterval(()=>{if(Date.now()-last>IDLE)end('一会儿没说话，先挂了')},5000)
   cloud.onopen=()=>up({type:'session.update',session:{modalities:['text','audio'],input_audio_format:'pcm',output_audio_format:'mp3',
     ...(process.env.YL_CALL_VOICE?{voice:process.env.YL_CALL_VOICE}:{}),input_audio_transcription:{model:'qwen-audio-3.1-asr-flash'},
-    turn_detection:{type:'server_vad',threshold:0.5,silence_duration_ms:700},tools,tool_choice:'auto',
+    turn_detection:{type:'server_vad',threshold:0.5,silence_duration_ms:700},
+    tools:require('./model').settings(s)?tools:tools.filter(x=>x.name!=='open_camera'),tool_choice:'auto',
     instructions:coach.persona(plan,missing)+'\n今天是 '+dateCN().slice(0,10)+'。会员说到个人情况就用 save_profile 存下来。没计划时，先回答他的问题，再顺口问一项缺的。听不清就请他再说一遍。'}})
   cloud.onmessage=({data})=>{
     if(ended)return
@@ -93,6 +107,8 @@ function upgrade(s,req,socket){
       case 'response.function_call_arguments.done':jobs.push(m);break
       case 'response.done':{
         tell({t:'done'})
+        charge(s,m.response?.usage)
+        if(!budget(s).on)return end('今天的语音额度用完了，明天再聊')
         const list=jobs
         jobs=[]
         for(const j of list){
@@ -121,4 +137,4 @@ function upgrade(s,req,socket){
     }
   })
 }
-module.exports={upgrade,settings,run,tools}
+module.exports={upgrade,settings,budget,run,tools}

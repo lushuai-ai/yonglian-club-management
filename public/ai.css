@@ -131,3 +131,4 @@ article em{font-style:normal;font-weight:700;color:#0b7457;margin-top:8px}
 @media(min-width:560px){body{background:#b7d9d0}.app{box-shadow:0 0 70px #1f6b5840}.app{--coach:min(54dvh,500px)}}
 @media(max-height:660px){#ai .coach{top:74px}#ai [data-view=chat] .coach{top:0}}
 @media(prefers-reduced-motion:reduce){.app *,.app *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}.coach img{animation:none!important}}
+#ai form.plain{padding-left:20px}.calling .gap{width:56px}
