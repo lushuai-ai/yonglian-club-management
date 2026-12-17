@@ -14,7 +14,7 @@ const icon={
 }
 const poses=['hello','listen','think','talk0','talk1','happy','look','sorry']
 const rehearse=params.get('ai')==='demo'
-let demo=true,home,club,link,app,call=false,saying='',fresh=true,log=[],hold,quietTimer
+let demo=true,home,club,link,app,call=false,log=[],hold,quietTimer
 
 async function request(url,options){
   let res
@@ -48,57 +48,78 @@ function level(v){
 }
 function view(name){
   app.dataset.view=name
-  if(name==='home'){card();app.dataset.state='';pose('hello');$('.you').textContent='';bubble(greeting())}
+  app.toggleAttribute('data-past',log.length>0)
+  if(name==='home'){app.dataset.state='';pose('hello');$('.say').textContent=greeting()}
+  else down(true)
 }
 const greeting=()=>{
   const h=new Date(Date.now()+8*3600000).getUTCHours()
-  return (h<11?'早上好':h<18?'下午好':'晚上好')+'，'+home.name+'！\n'+'今天想练哪一拍？'
+  return (h<11?'早上好':h<18?'下午好':'晚上好')+'，'+home.name+'！\n'+'今天想聊哪种球？'
 }
-function bubble(text){saying='';fresh=true;$('.say').textContent=text;$('.say').classList.remove('dots')}
-function say(text,face){bubble(text);note('ai',text);if(face)pose(face,face==='happy'||face==='sorry'?2200:0)}
-function note(who,text){log.push([who,text]);if(log.length>60)log.shift()}
 
-// —— 卡片 ——
-function card(html='',name=''){
-  const box=$('.card')
-  app.toggleAttribute('data-card',!!html)
-  box.className='card '+name
-  box.innerHTML=html?`<button class="shut" data-do="shut" aria-label="收起">${icon.close}</button>`+html:''
-  box.scrollTop=0
+// —— 对话记录：一条条往下排，可以往上翻 ——
+let cur=null,slots=[],pinned=true,bottom=0
+const stream=()=>$('.stream')
+// 会员正在往上翻时不拽回底部，只亮出「最新」按钮。
+function down(force){
+  const box=stream()
+  if(force)pinned=true
+  else if(box.scrollTop<bottom-60)pinned=false
+  if(pinned){box.scrollTop=box.scrollHeight;bottom=box.scrollTop}
+  app.toggleAttribute('data-up',!pinned)
+}
+function put(el,force){stream().append(el);down(force);return el}
+function line(who,text=''){
+  const p=document.createElement('p')
+  p.className=who;p.textContent=text
+  return p
+}
+function note(who,text){log.push([who,text]);if(log.length>60)log.shift()}
+function say(text,face){
+  if(app.dataset.view==='home')$('.say').textContent=text
+  else{drop();put(line('ai',text));note('ai',text)}
+  if(face)pose(face,face==='happy'||face==='sorry'?2200:0)
+}
+// 还没说出字的气泡直接撤掉。
+function drop(){if(cur&&!cur.textContent)cur.remove();cur=null}
+
+// —— 卡片，跟着对话排。同类只留最新一张 ——
+function card(html,name){
+  stream().querySelectorAll('.card.'+name).forEach(x=>x.remove())
+  const box=document.createElement('section')
+  box.className='card '+name;box.innerHTML=html
+  return put(box,true)
 }
 function activityCard({intent,options}){
-  if(!options?.length)return card()
+  if(!options?.length)return
   const ask=['signup','cancel'].includes(intent)
-  app.dataset.view='chat'
   card(options.map(o=>`<article><b>${esc(o.name)}</b><p>${esc(o.when)}</p>${o.trial?`<p>${esc(o.club)}，体验场</p>`:''}<p>${esc(o.place)}${o.left?'，还剩 '+o.left+' 个名额':''}</p>
     ${ask&&!(intent==='signup'&&o.mine)?`<button data-do="${intent}" data-id="${esc(o.id)}" data-name="${esc(o.name)}"${o.trial?' data-trial':''}>${intent==='cancel'?'取消报名':o.left?o.trial?'报名体验':'报名':'排候补'}</button>`:`<em>${esc(o.mine||'')}</em>`}</article>`).join(''),'activity')
 }
 function cameraCard(){
-  app.dataset.view='chat'
-  bubble('从侧面拍，我来看看。');if(!call)pose('look')
+  view('chat')
+  say('从侧面拍，我来看看。');if(!call)pose('look')
   card(`<ul class="how"><li>请人站在你侧面，离三四米</li><li>全身都拍进去</li><li>挥一拍，3 到 5 秒就够</li></ul>
     <div class="acts"><button data-do="pick">${icon.camera}拍一段</button></div>
     <p class="dim">只截几格画面发去识别，看完不保存。拍到别人，请先问一声。</p>`,'camera')
 }
 function snapCard(){
-  app.dataset.view='chat';bubble('拍什么？');pose('look')
+  view('chat');say('拍什么？');pose('look')
   card(`<div class="acts tall"><button data-do="camera">${icon.camera}看我的动作</button><button data-do="report" class="soft">${icon.camera}报备一场活动</button></div>`,'camera')
 }
 async function swing(file){
-  app.dataset.view='chat'
-  pose('look');bubble('我看看…')
-  card('<figure class="look"><p>正在截取画面</p></figure>','swing')
-  const box=$('.card.swing')
+  view('chat')
+  pose('look');say('我一格一格看，大约半分钟。')
+  const box=card('<figure class="look"><p>正在截取画面</p></figure>','swing')
   try{
     const image=await frames(file)
-    if(!box.isConnected||!box.classList.contains('swing'))return
+    if(!box.isConnected)return
     $('.look').innerHTML=`<img src="${image}" alt="挥拍的几个瞬间">`
-    bubble('我一格一格看，大约半分钟。')
     const r=await link.swing(image)
-    if(!box.classList.contains('swing'))return
+    if(!box.isConnected)return
     const seen=r.tennis&&r.rows.some(x=>x.state!=='看不清')
     $('.look').classList.remove('look')
-    $('.swing').insertAdjacentHTML('beforeend',seen?`
+    box.insertAdjacentHTML('beforeend',seen?`
       <p class="what">${r.stroke?esc(r.stroke)+'，':''}先改一件事</p><p class="fix">${esc(r.fix||'动作不错，接着练')}</p>
       <ul class="rows">${r.rows.map(x=>`<li data-s="${esc(x.state)}"><b>${esc(x.name)}</b><span>${esc(x.state==='看不清'?'没拍清楚':x.note)}</span></li>`).join('')}</ul>
       ${r.drill?`<p>回去练：${esc(r.drill)}</p>`:''}<p class="dim">${r.sample?'这是示例结果，还没接 AI。':'只看了几格画面，以现场教练为准。'}</p>
@@ -108,11 +129,6 @@ async function swing(file){
     if(seen&&call&&!demo)link.text('我刚拍了动作，最该先改的是：'+r.fix+' 练法：'+r.drill+' 用两句话讲给我听。',true)
   }catch(err){say(err.message,'sorry');card(`<div class="acts"><button data-do="pick">换一段</button></div>`,'camera')}
 }
-function logCard(){
-  card(log.length?`<div class="log">${log.map(([w,t])=>`<p class="${w}">${esc(t)}</p>`).join('')}</div>`:'<p class="dim">还没聊过。</p>','history')
-  const box=$('.card');box.scrollTop=box.scrollHeight
-}
-
 // —— AI 来的消息 ——
 const status={'':'','link':'正在接通',listen:'在听，直接说',think:'想一下',talk:'点小教练就停'}
 function state(value){
@@ -120,19 +136,29 @@ function state(value){
   $('.status').textContent=status[value]
   if(value)pose({link:'hello',listen:'listen',think:'think',talk:'talk'}[value])
   if(value!=='talk')app.removeAttribute('data-open')
-  if(value==='think'){bubble('');$('.say').classList.add('dots')}
+  if(value==='think'&&!cur){cur=put(line('ai'));cur.classList.add('dots')}
+  if(value==='listen')drop()
   clearTimeout(quietTimer)
-  if(value==='listen'&&call)quietTimer=setTimeout(()=>{if(call&&app.dataset.state==='listen')bubble('我在听呢，慢慢说。')},12000)
+  if(value==='listen'&&call)quietTimer=setTimeout(()=>{if(call&&app.dataset.state==='listen')$('.status').textContent='我在听呢，慢慢说'},12000)
 }
 function receive(m){
   switch(m.type){
     case 'state':state(m.value);if(!call&&m.value==='listen')settle();break
-    case 'you':$('.you').textContent=m.text;note('you',m.text);break
-    case 'say':
-      if(fresh){saying='';fresh=false;$('.say').classList.remove('dots')}
-      saying+=m.text;$('.say').textContent=saying
+    // 识别结果可能比回答晚到，先按说话的顺序占好位置。
+    case 'heard':drop();slots.push([put(line('you')),log.push(['you',''])&&log.at(-1)]);break
+    case 'you':{
+      const [el,row]=slots.shift()||[]
+      if(el){el.textContent=m.text;row[1]=m.text;down()}
+      else{put(line('you',m.text));note('you',m.text)}
       break
-    case 'say.end':if(saying)note('ai',saying);saying='';fresh=true;if(!call)settle();break
+    }
+    case 'say':
+      cur??=put(line('ai'))
+      cur.classList.remove('dots')
+      cur.textContent+=m.text
+      down()
+      break
+    case 'say.end':if(cur?.textContent){note('ai',cur.textContent);cur=null}if(!call)settle();break
     case 'level':level(m.value);break
     case 'card':
       if(m.card==='activity')activityCard(m)
@@ -142,12 +168,11 @@ function receive(m){
   }
 }
 // 打字时没有在听，说完就站好。
-function settle(){app.dataset.state='';app.removeAttribute('data-open');level(0);pose('listen')}
+function settle(){drop();app.dataset.state='';app.removeAttribute('data-open');level(0);pose('listen')}
 async function dial(){
   if(call)return hangup()
   call=true;app.dataset.call=1
-  app.dataset.view='chat'
-  $('.you').textContent='';bubble('来啦');state('link')
+  view('chat');state('link')
   try{await link.start({mic:true})}
   catch(err){
     if(!call)return
@@ -160,30 +185,33 @@ function hangup(){
   link.stop();level(0)
   clearTimeout(quietTimer)
   app.dataset.state='';app.removeAttribute('data-open')
-  if($('.say').classList.contains('dots')||!$('.say').textContent)bubble('先到这，想问再叫我。')
+  if(cur?.textContent)note('ai',cur.textContent)
+  drop();slots=[]
   pose('hello')
 }
 function tell(text){
-  app.dataset.view='chat'
-  card()
-  $('.you').textContent=text;note('you',text)
+  if(app.dataset.view==='home')view('chat')
+  if(cur?.textContent)note('ai',cur.textContent)
+  drop()
+  put(line('you',text),true);note('you',text)
   state('think')
   link.text(text)
 }
 
 // —— 页面 ——
 function paint(){
-  const asks=[['正手老下网怎么办',''],['反手没力气怎么练',''],home.swing?['看看我的动作','camera']:['发球老不进怎么办',''],role==='M001'?['这周有网球活动吗','']:['报备一场活动','report']]
+  const asks=[['网球正手老下网怎么办',''],['羽毛球打不到后场',''],home.swing?['看看我的动作','camera']:['乒乓球接发球老出台',''],role==='M001'?['这周有什么活动','']:['报备一场活动','report']]
   // 没接看图模型时，会员没有可拍的，负责人的相机直接用来报备。
   const snap=home.swing?'snap':role==='M002'?'report':''
   const lens=snap?`<button type="button" data-do="${snap}" class="round" aria-label="${snap==='report'?'拍照报备活动':'拍照或选视频'}">${icon.camera}</button>`:''
   root.innerHTML=`<div class="app" data-view="home" data-pose="hello">
     <div class="court"></div>
-    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>小教练</h1>${demo?'<small>示范对话</small>':role==='M002'?`<small>今日语音 ${home.call.spent.toFixed(2)} / ${home.call.limit} 元</small>`:''}<button data-do="log" class="log-btn" aria-label="聊天记录">${icon.log}</button></header>
+    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>小教练</h1>${demo?'<small>示范对话</small>':role==='M002'?`<small>今日语音 ${home.call.spent.toFixed(2)} / ${home.call.limit} 元</small>`:''}<button data-do="log" class="log-btn" aria-label="刚才聊的">${icon.log}</button></header>
     <main>
       <button class="coach" data-do="poke" aria-label="小教练"><i class="ring"></i><i class="shade"></i>${poses.map(p=>`<img src="/coach-${p}.webp" data-p="${p}" alt="" draggable="false">`).join('')}</button>
-      <div class="words"><p class="you"></p><p class="say" aria-live="polite"></p></div>
-      <section class="card"></section>
+      <div class="words"><p class="say"></p></div>
+      <div class="stream" aria-live="polite" tabindex="0" aria-label="对话记录"></div>
+      <button class="latest" data-do="latest">↓ 最新</button>
       <div class="asks">${asks.map(([t,d])=>`<button ${d?`data-do="${d}"`:`data-ask="${esc(t)}"`}>${esc(t)}</button>`).join('')}</div>
     </main>
     <footer>
@@ -196,6 +224,7 @@ function paint(){
     <input type="file" data-file="report" accept="image/jpeg,image/png,image/webp" hidden>
   </div>`
   app=root.firstElementChild
+  stream().addEventListener('scroll',()=>{const b=stream();pinned=b.scrollHeight-b.scrollTop-b.clientHeight<60;app.toggleAttribute('data-up',!pinned)},{passive:true})
   root.onclick=e=>{const b=e.target.closest('button');if(b)click(b).catch(err=>{b.disabled=false;say(err.message,'sorry')})}
   $('form').onsubmit=e=>{
     e.preventDefault()
@@ -214,7 +243,7 @@ function paint(){
   })
   view('home')
 }
-const hellos=['嘿！','在呢，想练哪一拍？','点话筒，跟我说说话。']
+const hellos=['嘿！','在呢，想聊哪种球？','点话筒，跟我说说话。']
 async function click(b){
   if(b.dataset.ask)return tell(b.dataset.ask)
   switch(b.dataset.do){
@@ -223,14 +252,14 @@ async function click(b){
       if(app.dataset.state==='talk')return link.interrupt()
       if(call)return
       pose('happy',1300)
-      if(app.dataset.view==='home')bubble(hellos[Math.floor(Math.random()*hellos.length)])
+      if(app.dataset.view==='home')$('.say').textContent=hellos[Math.floor(Math.random()*hellos.length)]
       return
     case 'snap':return role==='M002'?snapCard():cameraCard()
     case 'camera':return cameraCard()
     case 'pick':return $('[data-file=swing]').click()
     case 'report':return $('[data-file=report]').click()
-    case 'log':return $('.card.history')?card():logCard()
-    case 'shut':card();if(!call&&app.dataset.view==='chat')pose('listen');return
+    case 'log':view('chat');pose('listen');return
+    case 'latest':return down(true)
     case 'back':
       if(app.dataset.view==='home')return location.assign('/?role='+role+(member?'&member='+encodeURIComponent(member):''))
       if(call)hangup()
@@ -239,7 +268,7 @@ async function click(b){
       b.disabled=true
       const what=b.dataset.do,{status}=await act(what,{id:b.dataset.id,...(what==='signup'&&'trial' in b.dataset?{trial:true}:{})})
       b.outerHTML=`<em>${what==='cancel'?'已取消':status==='候补'?'已排上候补':'报好了'}</em>`
-      say(what==='cancel'?'好，帮你取消了。':status==='候补'?'排上候补了，有空位会补上。':'报好了！记得带拍子和水。',what==='cancel'?'':'happy')
+      say(what==='cancel'?'好，帮你取消了。':status==='候补'?'排上候补了，有空位会补上。':'报好了！记得带水。',what==='cancel'?'':'happy')
       if(call&&!demo)link.text('我已经在屏幕上'+(what==='cancel'?'取消':'报名')+'了：'+b.dataset.name,true)
     }
   }
@@ -250,7 +279,7 @@ async function open(){
   home.name=club.people.find(p=>p.id===(club.personId||role))?.name||''
   if(rehearse)home.swing=true
   demo=rehearse||!home.call.on
-  link=await createLink({role,member,act,emit:receive,live:!demo})
+  link=await createLink({role,member,act,emit:receive,past:()=>log.filter(x=>x[1]).slice(-12),live:!demo})
   paint()
 }
 // 切到后台就挂断，不在口袋里继续收音。
