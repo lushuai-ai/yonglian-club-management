@@ -15,6 +15,11 @@ function short(text,max=60){const t=clean(text);valid(t&&t.length<=max,'请填�
 function day(t){
   return /^\d{4}-\d\d-\d\d$/.test(t)&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString().startsWith(t)
 }
+// Approved applications contribute to the roster, never to the Excel import count.
+function approved(s){
+  return s.all(`SELECT personId AS code,clubId AS club,substr(reviewedAt,1,10) AS joined
+    FROM club_join_requests WHERE status='已通过'`)
+}
 function roster(s){
   const rows=s.all("SELECT * FROM roster_import WHERE joined<='2026-12-31' AND (left_on IS NULL OR left_on>='2026-01-01')")
   const people=s.people.slice(), memberships=s.memberships.slice()
@@ -26,9 +31,12 @@ function roster(s){
     }
     memberships.push({person_id:r.code,club_id:r.club,join_date:r.joined,leave_date:r.left_on,source:'本地导入'})
   }
+  for(const r of approved(s)){
+    memberships.push({person_id:r.code,club_id:r.club,join_date:r.joined,leave_date:null,source:'入会审批'})
+  }
   return {people,memberships,imported:rows.length}
 }
-// Select a local member profile without changing the permissions of the four demo roles.
+// Selecting a member profile never changes the permissions of the signed-in role.
 function demoPerson(s,role,requested,rosterData){
   if(requested==null)return role
   if(role==='M001' && typeof requested==='string' && (requested===role||!Object.hasOwn(s.roles,requested)) &&
@@ -43,7 +51,7 @@ function processRows(s,input){
   const known=s.seed.membership.map(m=>({code:m.person_id,club:m.club_id,joined:m.join_date,left_on:m.leave_date}))
   const saved=s.all('SELECT * FROM roster_import')
   for(const r of saved)names.set(r.code,r.name)
-  const all=known.concat(saved)
+  const all=known.concat(saved,approved(s))
   const results=rows.map((line,i)=>{
     const [code,name,clubName,joined,left]=Array.isArray(line?.values)?line.values.map(clean):[]
     const r={row:Number.isInteger(line?.row)?line.row:i+2,code,name,clubName,joined,left}
@@ -64,7 +72,10 @@ function processRows(s,input){
   const additions=results.filter(r=>!r.error)
   if(commit===true){
     valid(additions.length>0,'没有可新增的会籍')
-    for(const r of additions)s.run('INSERT INTO roster_import VALUES(?,?,?,?,?)',r.code,r.name,r.club,r.joined,r.left||null)
+    for(const r of additions){
+      require('./member-activities').separateSampleSeat(s,r.code,r.club)
+      s.run('INSERT INTO roster_import VALUES(?,?,?,?,?)',r.code,r.name,r.club,r.joined,r.left||null)
+    }
   }
   return {results,count:additions.length,committed:commit===true}
 }
@@ -75,6 +86,19 @@ function prices(s){
   for(const r of entries)list.push({id:'LOCAL-QUOTE-'+r.entryId,supplier:r.supplier,year:r.year,contract:r.code,
     limit:r.quota,project:r.item,detail:r.detail,unit:r.unit,price:r.price,tag:r.price==null?'待询价':'合同价',source:'本地录入'})
   return list
+}
+// The supplied tug-of-war budget is a planning reference only. These are not
+// supplier contracts and must never be included in the contract ledger.
+function proposalPrices(s){
+  const examples=[
+    ['shirt','拔河服','奥其','件',760,'样表指定供应商'],
+    ['shoes','拔河鞋','奥其','双',799,'样表指定供应商'],
+    ['uniform','队服','盈动体育','套',900,'样表中总领队及其他队员的队服'],
+    ['rail','往返高铁','永联旅行社','人',600,'张家港往返连云港，含高铁用餐，按实际费用结算']
+  ]
+  return prices(s).concat(examples.map(([key,project,supplier,unit,price,detail])=>({
+    id:'SAMPLE-REF-'+key,project,supplier,unit,price:price*100,detail,tag:'样表参考',source:'拔河预算样表'
+  })))
 }
 function contract(s,r){
   const code=short(r.code,48),supplier=short(r.supplier,80),item=short(r.item),detail=clean(r.detail),unit=short(r.unit,12)
@@ -98,4 +122,16 @@ function histories(s,orders){
     review:o.recap||'',budget:o.budget,actual:o.actual,plan:o.plan,lines:o.lines.map(({category,amount})=>({category,amount}))}))
   return [...imported,...past]
 }
-module.exports={init,reset,processRows,roster,demoPerson,contract,prices,histories}
+// Membership is not authorization to spend a club's budget.
+function managedClub(s,role){
+  const assignment=s.seed.role_assignment.find(r=>r.person_id===role&&r.role==='俱乐部负责人')
+  const club=s.seed.club.find(c=>c.id===assignment?.club_id&&c.active)
+  if(!club)throw Object.assign(Error('当前身份没有负责的俱乐部'),{status:403})
+  return club
+}
+function requireClub(s,role,clubId){
+  const club=managedClub(s,role)
+  if(clubId!=null&&clubId!==club.id)throw Object.assign(Error('仅可办理本人负责的俱乐部业务'),{status:403})
+  return club
+}
+module.exports={init,reset,processRows,roster,demoPerson,contract,prices,proposalPrices,histories,managedClub,requireClub}

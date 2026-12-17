@@ -8,6 +8,7 @@ const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { createApp } = require('../server.js');
+const image = require('./fixtures/coach-photo.cjs');
 delete process.env.YL_MODEL_URL; // Never call a configured provider in offline tests.
 
 const member = 'M001', leader = 'M002', coach = 'M003', admin = 'M004';
@@ -167,7 +168,7 @@ scenario('预算拦截、退回重提、发布报名、结算回补、重启和�
   fields(roster[0], { id: member, name: '张三', status: '已报名' });
   await act(leader, 'end', { id });
   event(await state(), id, '待结算');
-  const settlement = { id, actual: 30_000, note: '' };
+  const settlement = { id, actual: 30_000, note: '', coachAttended: false };
   await act(leader, 'settle', settlement);
   event(await state(), id, '结算待审');
   await reject(leader, 'audit', { id, approve: true });
@@ -209,12 +210,12 @@ scenario('超批复一分钱也须说明，审核后按实付入账', async ({ s
   await act(admin, 'review', { id, approve: true });
   await act(leader, 'end', { id });
   const actual = 50_001;
-  await reject(leader, 'settle', { id, actual, note: '  ' });
+  await reject(leader, 'settle', { id, actual, note: '  ', coachAttended: false });
   const unchanged = await state();
   event(unchanged, id, '待结算');
   budget(unchanged, 50_000);
   const note = '实际保费调整';
-  await act(leader, 'settle', { id, actual, note });
+  await act(leader, 'settle', { id, actual, note, coachAttended: false });
   const pending = await state();
   fields(event(pending, id, '结算待审'), { actual, note });
   budget(pending, 50_000);
@@ -231,7 +232,7 @@ scenario('满额、候补和取消递补均不计入年度活动', async ({ stat
   assert.equal(before.sample.signups.length, 11);
   assert.equal((await act(member, 'signup', { id })).status, '已报名');
   await repeat(member, 'signup', { id });
-  assert.equal((await act(coach, 'signup', { id })).status, '候补');
+  assert.equal((await act(member, 'signup', { id, demoMember: coach })).status, '候补');
   const full = await state(leader);
   assert.equal(full.sample.signups.filter(s => s.status === '已报名').length, 12);
   assert.equal(full.sample.signups.filter(s => s.status === '候补').length, 1);
@@ -240,7 +241,7 @@ scenario('满额、候补和取消递补均不计入年度活动', async ({ stat
   const promoted = (await state()).sample.signups;
   assert.equal(promoted.length, 12);
   fields(promoted.find(s => s.id === coach), { status: '已报名' });
-  await act(coach, 'cancel', { id });
+  await act(member, 'cancel', { id, demoMember: coach });
   const after = await state();
   assert.deepEqual(after.sample.signups, before.sample.signups);
   assert.deepEqual(after.stats, before.stats);
@@ -257,17 +258,18 @@ scenario('拒绝无场次签到，会员和教练分开计数，完成去重，�
   assert.equal(daily.daily, false);
   assert.deepEqual(daily.attendance.records, []);
   assert.equal(daily.training.member, false);
-  for (const role of [member, coach]) {
-    await act(role, 'checkin');
-    await repeat(role, 'checkin');
-  }
+  await act(member, 'checkin');
+  await repeat(member, 'checkin');
+  await reject(coach, 'checkin');
+  await reject(leader, 'complete');
   const signed = await state(leader);
-  fields(signed.training, { member: true, teacher: true, completed: false });
+  fields(signed.training, { member: true, teacher: false, completed: false });
   fields(signed.stats.choir, { sessions: 19, attendances: 610 });
-  await act(leader, 'complete');
-  await repeat(leader, 'complete');
-  const after = await state(coach);
-  assert.equal(after.training.completed, true);
+  const proof = { coachProof: { name: '陈老师', image } };
+  await act(leader, 'complete', proof);
+  await repeat(leader, 'complete', proof);
+  const after = await state(leader);
+  fields(after.training, { member: true, teacher: true, completed: true });
   fields(after.stats.choir, { sessions: 20, hours: 40, attendances: 611 });
   fields(after.stats, { sessions: 72, hours: 144, attendances: 1563 });
   fields(after.stats.monthly[11], { source: '演示数据', sessions: 1, hours: 2, attendances: 1 });

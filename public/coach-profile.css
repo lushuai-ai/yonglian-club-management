@@ -1,0 +1,51 @@
+.acp-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;margin-top:16px;padding:16px;background:white;border:1px solid var(--edge);border-radius:18px}
+.acp-card h2{display:flex;align-items:center;gap:7px}
+.acp-card h2 svg{color:var(--orange)}
+.yl .acp-card p{margin-top:4px;color:var(--mute);font-size:13px}
+.yl .acp-card button{padding:10px 14px;border-radius:11px;background:#ffefe4;color:var(--accent);font-size:14px;font-weight:650}
+.yl .acp-card button:hover{background:#ffe4d1}
+.acp-card dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-column:1/-1;margin:0;padding:12px 0 0;border-top:1px solid var(--edge);text-align:center}
+.acp-card dt,.acp-card dd small{color:var(--mute);font-size:13px;font-weight:400}
+.acp-card dd{margin:2px 0 0;font-size:17px;font-weight:700}
+.acp-card dl div+div{border-left:1px solid var(--edge)}
+dialog.acp-editor{margin:auto;padding:22px;border:0;border-radius:20px;width:min(460px,calc(100vw - 24px));max-width:none;max-height:92dvh;overflow:auto;overscroll-behavior:contain;color:#192539;background:white;box-shadow:0 18px 80px #212f492b;font-size:14px}
+.acp-editor::backdrop{background:#19253966}
+.acp-editor header,.acp-editor footer{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.acp-editor h2{margin:0;font-size:19px}
+.acp-editor button{min-height:42px;padding:0 14px;border:0;border-radius:11px;background:#f4f6f8;color:#495972;font-weight:650}
+.acp-editor button[data-close]{padding:0;width:34px;min-height:34px;font-size:21px;border-radius:50%}
+.acp-editor p{margin:16px 0 0;color:#626c80;line-height:1.6;font-size:13px}
+.acp-editor label,.acp-editor legend{font-weight:650}
+.acp-numbers,.acp-options{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:20px}
+.acp-numbers span,.acp-options span{display:flex;align-items:center;border:1px solid #e1e5eb;border-radius:10px;min-height:44px}
+.acp-numbers span{margin-top:7px;padding:0 10px;color:#6a7281;font-size:13px;font-weight:400}
+.acp-numbers input{width:100%;min-width:0;font-size:16px;border:none;padding:0;outline:none;color:#192539;appearance:textfield;background:none}
+.acp-numbers input::-webkit-inner-spin-button{appearance:none}
+.acp-editor fieldset{min-width:0;border:none;margin:17px 0 0;padding:0}
+.acp-editor legend{padding:0}
+.acp-options{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:7px}
+.acp-options label{position:relative;cursor:pointer}
+.acp-options span{justify-content:center;color:#495972;font-weight:500}
+.acp-options input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.acp-options input:checked+span{background:#fff0e6;border-color:#e56f42;color:#b33d13;font-weight:700}
+.acp-options input:focus-visible+span,.acp-numbers span:focus-within{outline:2px solid #f38a53;outline-offset:1px}
+.acp-editor footer{justify-content:flex-end;margin-top:22px}
+.acp-editor [data-remove]{margin-right:auto;background:transparent;color:#aa3030;padding:0}
+.acp-editor [data-delete]{background:#b23535;color:#fff}
+.acp-editor [type=submit]{background:#d44918;color:#fff}
+.acp-editor button:disabled{opacity:.6}
+.acp-editor [role=alert]{color:#b23535}
+@media(max-width:430px){
+  .yl .acp-card h2{font-size:16px}
+  .yl .acp-card button{padding-inline:10px}
+  .acp-card{padding:13px;gap:10px}
+  .acp-card dd{font-size:15px}
+  .acp-card dd small{font-size:12px}
+  dialog.acp-editor{padding:16px}
+  .acp-numbers,.acp-options{gap:7px}
+  .acp-numbers span{padding:0 6px}
+}
+@media(max-width:370px){
+  .acp-editor button{padding-inline:10px}
+  .acp-card dd small{display:block}
+}

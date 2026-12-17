@@ -6,16 +6,24 @@ const stamp=t=>Date.parse(t.replace(' ','T')+'+08:00')
 const china=t=>new Date(t+8*3600000).toISOString().slice(0,16).replace('T',' ')
 const shortDate=date=>date.slice(5,10).replace('-','/')
 const tab=(attr,id,txt,on)=>'<button type="button" data-'+attr+'="'+id+'" aria-pressed="'+on+'">'+txt+'</button>'
-export async function openVenue(ctx,formDate){
+export async function openVenue(ctx,formDate,{fromApplication=false}={}){
+  if(ctx.role==='M002'&&!fromApplication){
+    const {openBoard}=await import('./venue-board.js')
+    return openBoard(ctx,formDate||new URLSearchParams(location.search).get('date'),date=>openWechat(ctx,date,false))
+  }
+  return openWechat(ctx,formDate,fromApplication)
+}
+async function openWechat(ctx,formDate,fromApplication){
   const {act,esc,role}=ctx
   const admin=role==='M004',leader=role==='M002'
   if(!leader&&!admin)return ctx.toast('场地预约由俱乐部负责人办理')
+  const readOnly=leader&&!fromApplication
   const d=document.createElement('dialog')
-  d.className='wv'
+  d.className=leader?'wv wv-page':'wv'
   d.setAttribute('aria-label','永联文体馆场次')
   document.body.append(d)
-  d.innerHTML=`<header><div><h2>永联文体馆</h2><p>微信小程序场次 · 北京时间</p></div>
-    <button data-wv="reload">刷新记录</button><button data-wv="close" aria-label="关闭" class="wv-x">×</button></header>
+  d.innerHTML=`<header>${leader?'<button data-wv="close">‹ 返回</button>':''}<div><h2>永联文体馆</h2><p>微信小程序场次 · 北京时间</p></div>
+    <button data-wv="reload">刷新记录</button>${admin?'<button data-wv="close" aria-label="关闭" class="wv-x">×</button>':''}</header>
     <section class="wv-scroll"><div class="wv-view"></div></section>
     <footer><div class="wv-selected"></div><div class="wv-foot"></div>
       <div class="wv-guide" hidden><label>复制后到微信打开，也可直接搜索「永联文体馆」<input aria-label="小程序链接" value="${share}" readonly></label>
@@ -32,7 +40,7 @@ export async function openVenue(ctx,formDate){
   const connected=()=>data.source==='live'||data.source==='sandbox'
   const available=r=>r.status==='可约'&&r.remaining!==0&&!isPast(r)
   const older=r=>!connected()&&(data.source==='offline'||Date.now()+serverSkew-stamp(r.checkedAt)>30*60*1000)
-  const writable=()=>leader&&connected()&&data.canBook===true
+  const writable=()=>leader&&fromApplication&&connected()&&data.canBook===true
   const booked=()=>pick&&orders.find(o=>o.source===data.source&&o.date===data.date&&
     ['待确认','已确认','待支付'].includes(o.status)&&['sport','court','start','end'].every(k=>o[k]===pick[k]))
   const bookable=()=>writable()&&ordersReady&&pick&&available(pick)&&pick.slotId&&pick.quote&&!booked()
@@ -41,8 +49,8 @@ export async function openVenue(ctx,formDate){
   function source(){
     const label={manual:'场馆接口待接入',offline:'场馆连接中断',sandbox:'联调沙箱 · 不占微信名额',live:'场馆接口'}[data.source]||'场馆接口待接入'
     const info=connected()?(writable()?'每 30 秒更新余量':'仅查询 · 每 30 秒更新余量'):
-      data.source==='offline'?'历史记录仅供参考，已暂停下单':admin?'人工核对 · 请对照微信小程序更新场次':'人工核对 · 请在微信完成预订'
-    const link=leader&&(data.source!=='manual'||orders.length)?action('orders','我的预约'):''
+      data.source==='offline'?'历史记录仅供参考，已暂停下单':admin?'人工核对 · 请对照微信小程序更新场次':readOnly?'人工核对 · 非实时余量':'人工核对 · 请在微信完成预订'
+    const link=leader?action('orders','我的预约'):''
     return `<section class="wv-connect ${data.source==='live'?'wv-on':''}"><div><strong>${label}</strong>
       <small>${info}</small>${data.notice?'<small>'+esc(data.notice)+'</small>':''}</div>${link}</section>`
   }
@@ -51,7 +59,7 @@ export async function openVenue(ctx,formDate){
     summary.innerHTML=''
     if(mode!=='browse'){
       $('.wv-guide').hidden=true
-      bar.innerHTML=action('browse',mode==='review'?'返回修改':'返回选场')+
+      bar.innerHTML=action('browse',mode==='review'?'返回修改':readOnly?'返回场次':'返回选场')+
         (mode==='review'?action('book',data.source==='sandbox'?'确认联调预约':'确认提交预约','wv-primary'):'')
       return
     }
@@ -60,6 +68,9 @@ export async function openVenue(ctx,formDate){
     if(admin){
       note='场馆管理 · 仅俱乐部负责人可订场'
       bar.innerHTML=connected()?'':action('copy','复制核对链接')
+    }else if(readOnly){
+      note='此处仅供查询，请在训练申请中预约场地。活动方案不占用场地。'
+      bar.innerHTML=''
     }else if(writable()){
       $('.wv-guide').hidden=true
       const existing=booked()
@@ -147,7 +158,7 @@ export async function openVenue(ctx,formDate){
       }).join('')
       return `<article><div class="wv-time"><b>${esc(t)}</b><small>${countText}</small></div><div class="wv-courts">${buttons}</div></article>`
     }
-    const hint=admin?(connected()?'场次与余量由场馆同步。':'请对照小程序核对日期、场地、时段及余量。'):connected()?'场次与余量可能变化，提交时会重新核对。':sport==='游泳'?'小程序首页「游泳」进入门票列表，请在微信查看票种和余量。':
+    const hint=admin?(connected()?'场次与余量由场馆同步。':'请对照小程序核对日期、场地、时段及余量。'):readOnly?'场次与余量以永联文体馆微信小程序为准。':connected()?'场次与余量可能变化，提交时会重新核对。':sport==='游泳'?'小程序首页「游泳」进入门票列表，请在微信查看票种和余量。':
       sport==='课程'?'会员专属团课请在微信小程序底部「预约」中查询。':'请从微信小程序首页点「'+sport+'」，核对当日时段。'
     const empty=connected()?'所选时间没有符合条件的场次':!rows.length?'这天还没有核对记录':only?'所选时间暂无已核对的可约场次':'所选时间没有核对记录'
     view.innerHTML=source()+`
@@ -162,7 +173,7 @@ export async function openVenue(ctx,formDate){
       ${shown.length?shown.map(timeRow).join(''):'<div class="wv-blank"><b>'+empty+'</b><p>'+hint+'</p></div>'}
       ${shown.length?'<p class="wv-tip">'+hint+(connected()?'':' 仅列出已核对时段，未显示的场次状态未知。')+'</p>':''}
     </section>
-    <button class="wv-demo" data-wv="demo">${admin?'本地场馆管理':'本地排期演示'} · 不会提交微信预约 →</button>`
+    ${admin?'<button class="wv-demo" data-wv="demo">本地场馆管理 · 不会提交微信预约 →</button>':''}`
   }
   function enter(next){
     if(mode==='browse')fromTop=scroll.scrollTop
@@ -307,7 +318,7 @@ export async function openVenue(ctx,formDate){
         }finally{editing=false}
         return
       }
-      if(wv==='demo'){
+      if(wv==='demo'&&admin){
         const {openLeisure}=await import('./leisure.js')
         d.close()
         return openLeisure(ctx,'localVenues')

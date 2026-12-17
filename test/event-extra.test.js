@@ -15,6 +15,7 @@ const form={
 function arrange(t){
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  s.seed.role_assignment.find(r=>r.person_id==='M002').club_id=form.clubId
   const act=(action,fields={},role='M002')=>perform(s,{action,role,...fields})
   const admin=(action,id,approve=true)=>act(action,{id,approve,note:approve?'':'复核金额'},'M004')
   function bill(){
@@ -31,6 +32,7 @@ test('活动按单一俱乐部预占；字段、人员、截止时间与分项�
   const available=id=>snapshot(s).clubs.find(c=>c.id===id).available
   const before=available('C01')
   const choir=available('C21')
+  assert.throws(()=>act('submit',{...form,clubId:'C21'}),{status:403})
   for(const invalid of [
     {clubId:'C99'},{startTime:'27:00'},{endTime:'09:20'},{endDate:'2026-12-22'},
     {deadline:'2026-12-24T10:01'},{plannedPerformers:26},{plannedParticipants:-1},
@@ -45,9 +47,9 @@ test('活动按单一俱乐部预占；字段、人员、截止时间与分项�
     {actual:60000},{actuals:[60000]},{actuals:[10.5,20]},{actuals:[20000,-1]},
     {actuals:[30000,20000],actual:49000},{actuals:[50000,20001]},
     {actuals:[1,2],participants:2,performers:3}
-  ]) assert.throws(()=>act('settle',{id,...invalid}),{status:400})
+  ]) assert.throws(()=>act('settle',{id,coachAttended:false,...invalid}),{status:400})
   assert.equal(s.getOrder(id).status,'待结算')
-  act('settle',{id,actuals:[40000,0],participants:25,performers:18,recap:'按泳道分组。'})
+  act('settle',{id,coachAttended:false,actuals:[40000,0],participants:25,performers:18,recap:'按泳道分组。'})
   assert.equal(s.getOrder(id).actual,40000)
   assert.deepEqual(s.getOrder(id).lines.map(l=>l.actual),[40000,0])
   admin('audit',id)
@@ -58,14 +60,13 @@ test('活动按单一俱乐部预占；字段、人员、截止时间与分项�
   assert.ok(ref.lines.every(l=>!Object.hasOwn(l,'actual')))
 })
 
-// Synthetic 8 × 8 JPEG cropped from the blank margin of the local page.
-const image='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAA//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKjACV//2Q=='
+const image=require('./fixtures/coach-photo.cjs')
 
 test('凭证和照片独立保存；附件权限、事务回滚、退回保留、替换、恢复',t=>{
   const {s,act,admin,bill}=arrange(t)
   const id=bill()
   const voucher={kind:'voucher',image},photo={kind:'photo',image}
-  const submit=attachments=>act('settle',{id,actuals:[50000,10000],attachments})
+  const submit=attachments=>act('settle',{id,coachAttended:false,actuals:[50000,10000],attachments})
   assert.throws(()=>submit([voucher,{kind:'photo',image:'invalid'}]),{status:400})
   assert.equal(s.one('SELECT count(*) n FROM event_files').n,0)
   submit([voucher,photo])
@@ -75,7 +76,8 @@ test('凭证和照片独立保存；附件权限、事务回滚、退回保留�
   assert.equal(act('eventFile',file,'M004').image,image)
   assert.equal(act('eventFile',file).image,image)
   assert.throws(()=>act('eventFile',file,'M001'),{status:403})
-  assert.throws(()=>act('eventFile',{...file,id:'TRY-12'}),{status:404})
+  assert.throws(()=>act('eventFile',{...file,id:'TRY-12'}),{status:403})
+  assert.throws(()=>act('eventFile',{...file,id:'TRY-SWIM'}),{status:404})
   admin('audit',id,false)
   submit(undefined)
   assert.deepEqual(s.getOrder(id).attachments,[a,b])
@@ -89,7 +91,7 @@ test('凭证和照片独立保存；附件权限、事务回滚、退回保留�
 test('同奖不同人、集体奖与多平台报道，缺失值和零分开，保留所属俱乐部',t=>{
   const {s,act,admin,bill}=arrange(t)
   const id=bill()
-  act('settle',{id,actuals:[20000,0]})
+  act('settle',{id,coachAttended:false,actuals:[20000,0]})
   admin('audit',id)
   const add=fields=>act('achievement',{id,date:form.date,...fields}).record
   const honor={kind:'honor',issuer:'演示组委会',name:'优秀运动员'}

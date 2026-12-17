@@ -1,3 +1,5 @@
+import {observeViews} from './circle-views.js'
+
 const icons={
   photo:'M4 4h16v16H4z M4 16l5-5 4 4 3-3 4 4 M15 8h.1',
   like:'M12 21 3.7 12.4A5.7 5.7 0 0 1 12 4.7a5.7 5.7 0 0 1 8.3 7.7Z',
@@ -144,6 +146,7 @@ export function openLeisure(ctx,section) {
   const cache=new Map()
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('yl-demo'):null
   let busy=false,dirty=false,revision=0
+  let stopViews
   const images=new IntersectionObserver(items=>{
     for (const item of items) if (item.isIntersecting) {
       const box=item.target,id=Number(box.dataset.photo)
@@ -167,6 +170,8 @@ export function openLeisure(ctx,section) {
     const top=main.scrollTop
     main.innerHTML=feed?feedView(ctx,ui):venuesView(ctx,ui)
     main.scrollTop=top
+    stopViews?.()
+    if(feed)stopViews=observeViews(main,ctx)
     images.disconnect()
     for (const node of main.querySelectorAll('[data-photo]')) images.observe(node)
   }
@@ -301,6 +306,7 @@ export function openLeisure(ctx,section) {
   dialog.addEventListener('cancel',e=>{ if (busy) e.preventDefault() })
   dialog.addEventListener('close',()=>{
     channel?.close()
+    stopViews?.()
     images.disconnect()
     dialog.remove()
     if (dirty) ctx.refresh().catch(e=>ctx.toast(e.message))

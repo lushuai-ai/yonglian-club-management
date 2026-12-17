@@ -25,12 +25,14 @@ test('负责人申请经审批才对会员可见，结算复核后公开回顾�
     assert.equal(response.status,status,data.error)
     return data
   }
-  const state=role=>request('/api/state?role='+role)
+  const state=(role,person)=>request('/api/state?role='+role+(person?'&member='+person:''))
   const revision=async()=>(await request('/api/revision')).revision
   let previous=await revision()
   assert.ok(previous)
   assert.equal((await state(member)).revision,previous)
   await request('/api/state?role=guest',null,403)
+  await request('/api/state?role='+coach,null,403)
+  assert.equal(Object.hasOwn((await state(member)).roles,coach),false)
   async function act(role,action,args,status=200,changed=status===200){
     const result=await request('/api/act',{role,action,...args},status)
     const next=await revision()
@@ -40,17 +42,21 @@ test('负责人申请经审批才对会员可见，结算复核后公开回顾�
   }
 
   const slot={venueId:'V01',date:'2026-12-23',slot:'10:30–12:00'}
-  const form={...slot,name:'社团期末排练',location:'文体馆',purpose:'排练新歌',startTime:'10:30',
+  const form={date:slot.date,name:'社团期末排练',location:'文体馆',purpose:'排练新歌',startTime:'10:30',endTime:'12:00',
     plan:'内部方案',handler:'内部经办',attendees:'内部名单',lines:[{category:'保险费',amount:50000}]}
+  await act(leader,'submit',{...form,...slot},400)
   const {id}=await act(leader,'submit',form)
-  for(const role of [member,coach]){
-    const data=await state(role)
+  for(const person of [member,coach]){
+    const data=await state(member,person)
     assert.equal(data.events.length,0)
     assert.equal(JSON.stringify(data).includes(form.name),false)
     const busy=data.leisure.occupied.find(r=>r.kind==='event'&&r.date===slot.date)
-    assert.ok(busy&&!busy.id)
+    assert.equal(busy,undefined)
   }
-  assert.equal((await request('/api/state')).events[0].status,'待审批')
+  assert.equal((await state(admin)).events[0].status,'待审批')
+  const anonymous=await request('/api/state')
+  assert.deepEqual(anonymous.events,[])
+  assert.deepEqual(anonymous.showcase,(await state(member)).showcase)
   assert.equal((await state(admin)).events[0].handler,form.handler)
   const conflict=await act(member,'leisure.book',slot,403)
   assert.ok(!conflict.error.includes(form.name))
@@ -66,13 +72,14 @@ test('负责人申请经审批才对会员可见，结算复核后公开回顾�
   const event=published.events[0]
   assert.equal(event.publisher,published.roles[leader].name)
   assert.ok(event.publishedAt)
-  for(const key of ['name','purpose','location','startTime','slot'])assert.equal(event[key],form[key])
+  for(const key of ['name','purpose','location','startTime','endTime'])assert.equal(event[key],form[key])
+  assert.ok(!event.slot&&!event.venueId)
   await act(member,'signup',{id})
   await act(member,'signup',{id},200,false)
   assert.equal((await state(leader)).events[0].signups[0].id,member)
-  assert.deepEqual((await state(coach)).events[0].signups,[{status:'已报名'}])
+  assert.deepEqual((await state(member,coach)).events[0].signups,[{status:'已报名'}])
   await act(leader,'end',{id})
-  const bill={id,actual:30000,participants:21,performers:9,award:'最佳合唱',recap:'合唱九首',note:'内部报销',attachments:[]}
+  const bill={id,actual:30000,coachAttended:false,participants:21,performers:9,award:'最佳合唱',recap:'合唱九首',note:'内部报销',attachments:[]}
   await act(leader,'settle',bill)
   assert.equal((await state(member)).events[0].recap,undefined)
   await act(admin,'audit',{id,approve:false,note:'补充说明'})
@@ -80,14 +87,14 @@ test('负责人申请经审批才对会员可见，结算复核后公开回顾�
   await act(leader,'settle',bill)
   await act(admin,'audit',{id,approve:true})
   await act(leader,'achievement',{id,kind:'publicity',date:form.date,title:'社团风采',media:'社刊'})
-  for(const role of [member,coach]){
-    const data=await state(role)
+  for(const person of [member,coach]){
+    const data=await state(member,person)
     const recap=data.events[0]
     for(const key of ['participants','performers','award','recap'])assert.equal(recap[key],bill[key])
     for(const key of ['budget','lines','actual','handler','plan','attendees','note','logs','attachments'])assert.ok(!(key in recap),key)
     assert.equal(JSON.stringify(data).includes('内部报销'),false)
     assert.ok(data.publicity.some(r=>r.activity_id===id&&r.title==='社团风采'))
-    await act(role,'eventFile',{id,fileId:1},403)
+    await act(member,'eventFile',{id,fileId:1,demoMember:person},403)
   }
   await act(admin,'reset',{confirm:'RESET'})
   assert.equal((await state(member)).events.length,0)
@@ -111,11 +118,12 @@ test('体验场按会员所属俱乐部展示，报名和候补持久化，不�
   assert.equal(act(member,'signup',full.id).status,'候补')
   act(member,'cancel',full.id)
   assert.equal(act(member,'signup',data.sample.id).status,'已报名')
-  assert.equal(act(coach,'signup',data.sample.id).status,'候补')
+  assert.equal(perform(s,{role:member,action:'signup',id:data.sample.id,demoMember:coach}).status,'候补')
   act(member,'cancel',data.sample.id)
   const extra=data.showcase.find(e=>e.id!==data.sample.id&&e.signups.length<e.capacity)
   assert.equal(act(member,'signup',extra.id).status,'已报名')
-  assert.throws(()=>act(leader,'end',extra.id),{status:404})
+  assert.throws(()=>act(leader,'end',extra.id),{status:403})
+  assert.throws(()=>act(leader,'end',data.sample.id),{status:404})
   assert.throws(()=>act(admin,'review',extra.id),{status:404})
   const revision=s.revision()
   s.db.close()
@@ -124,9 +132,11 @@ test('体验场按会员所属俱乐部展示，报名和候补持久化，不�
   const reloaded=snapshot(s,leader)
   assert.equal(reloaded.sample.signups.length,12)
   assert.equal(reloaded.sample.signups.find(r=>r.id===coach).status,'已报名')
-  assert.equal(reloaded.showcase.find(e=>e.id===extra.id).signups.length,extra.signups.length+1)
+  assert.ok(!reloaded.showcase.some(e=>e.id===extra.id))
+  const all=snapshot(s,admin)
+  assert.equal(all.showcase.find(e=>e.id===extra.id).signups.length,extra.signups.length+1)
   assert.equal(reloaded.events.length,0)
-  assert.equal(reloaded.stats.events,reloaded.archives.length)
+  assert.equal(all.stats.events,all.archives.length)
   assert.equal(reloaded.stats.reserved,0)
   s.transaction(s.reset)
   assert.deepEqual(snapshot(s,member).showcase,data.showcase)
@@ -137,7 +147,7 @@ test('四份台账回顾保留原始日期精度、主办方和人数，会员�
   t.after(()=>s.db.close())
   const rows=snapshot(s,member).archives
   assert.deepEqual(rows.map(r=>r.id),['ACT001','ACT003'])
-  assert.deepEqual(snapshot(s,coach).archives.map(r=>r.id),['ACT003'])
+  assert.deepEqual(snapshot(s,member,coach).archives.map(r=>r.id),['ACT003'])
   const full=snapshot(s,admin).archives
   assert.equal(full.length,4)
   for(const row of full){
@@ -154,20 +164,24 @@ test('同一会员模式按选定会员报名、签到并计分，保留试导�
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
   const demoMember='TEMP_31',name='李同学',clubId='C03'
+  s.seed.role_assignment.find(r=>r.person_id===leader).club_id=clubId
   const as=(role,action,fields)=>perform(s,{role,action,...fields})
   const act=(action,fields)=>as(member,action,{demoMember,...fields})
   assert.throws(()=>snapshot(s,member,demoMember),{status:403})
   as(admin,'importMembers',{commit:true,rows:[{values:[demoMember,name,clubId,'2026-01-01']}]})
   const self=()=>snapshot(s,member,demoMember)
   assert.equal(self().personId,demoMember)
-  for(const role of [admin,leader,coach]){
+  assert.throws(()=>snapshot(s,coach),{status:403})
+  assert.throws(()=>as(coach,'daily',{demoMember}),{status:403})
+  assert.equal(snapshot(s,member,coach).personId,coach)
+  for(const role of [admin,leader]){
     assert.throws(()=>snapshot(s,member,role),{status:403})
     assert.throws(()=>as(role,'daily',{demoMember}),{status:403})
   }
   assert.throws(()=>act('training.apply',{}),{status:403})
   const {id}=as(leader,'submit',{clubId,name:'三人篮球挑战赛',date:'2026-12-19',startTime:'10:30',
     location:'篮球馆',lines:[{category:'保险',amount:30000}]})
-  const {requestId}=as(leader,'training.apply',{clubId,title:'团队训练',course:'合唱排练',coachId:coach,
+  const {requestId}=as(leader,'training.apply',{clubId,title:'团队训练',eventId:'',
     date:'2026-12-20',slot:'18:00–19:30',hours:2,weeks:1,venueId:'V01'})
   assert.deepEqual(self().events,[])
   assert.deepEqual(self().trainingHub.sessions,[])

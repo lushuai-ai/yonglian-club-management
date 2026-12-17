@@ -1,7 +1,9 @@
 import {activityArt} from './activity-art.js'
+import {observeViews} from './circle-views.js'
 import {toJpeg,nameOf as person} from './leisure.js'
 
 const paths={
+  eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   camera:'M3 8a2 2 0 0 1 2-2h3l2-3h4l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
   heart:'M12 21 3.7 12.4A5.7 5.7 0 0 1 12 4.7a5.7 5.7 0 0 1 8.3 7.7Z',
   comment:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 11h.1 M12 11h.1 M16 11h.1',
@@ -37,26 +39,33 @@ function avatar(ctx,id){
 
 // 按会员隔离内存草稿和筛选状态，切换栏目或收到新动态时保留编辑内容。
 const pages=new Map()
+function defaultTag(ctx,id) {
+  return ctx.data.managedClubId||ctx.data.memberships?.find(m=>m.person_id===id)?.club_id||ctx.data.clubs[0]?.id||''
+}
 function page(ctx){
   const id=ctx.personId??ctx.role
   if(!pages.has(id)){
-    const club=ctx.data.memberships?.find(m=>m.person_id===id)?.club_id||'C21'
+    const club=defaultTag(ctx,id)
     pages.set(id,{filter:'',scope:'all',club,text:'',image:'',reply:0,comments:new Map(),busy:false})
   }
   return pages.get(id)
+}
+export {avatar,options,clubName}
+export function postMedia(ctx,p){
+  const {esc}=ctx
+  return p.hasImage?`<button class="cc-photo" data-photo="${p.id}" aria-label="查看动态大图">正在载入图片…</button>`:
+    p.sample?`<div class="cc-art" role="img" aria-label="${esc(clubName(ctx,p.clubId))}示意图">${activityArt({},clubName(ctx,p.clubId))}</div>`:''
 }
 function item(ctx,p,ui){
   const {esc,personId=ctx.role}=ctx
   const liked=p.likedBy.includes(personId), expanded=p.id===ui.reply
   const club=clubName(ctx,p.clubId)
-  const media=p.hasImage?`<button class="cc-photo" data-photo="${p.id}" aria-label="查看动态大图">正在载入图片…</button>`:
-    p.sample?`<div class="cc-art" role="img" aria-label="${esc(club)}示意图">${activityArt({},club)}</div>`:''
   return `<article class="cc-post" data-post="${p.id}">
     <header>${avatar(ctx,p.author)}
       <div><strong>${person(ctx,p.author)}</strong><small>${esc(p.at.slice(5,16))}${p.sample?' · 示例':''}</small></div>
       <button type="button" data-tag="${esc(p.clubId)}"># ${esc(club)}</button>
     </header>
-    ${p.text?`<p>${esc(p.text)}</p>`:''}${media}
+    ${p.text?`<p>${esc(p.text)}</p>`:''}${postMedia(ctx,p)}
     <div class="cc-actions">
       <button type="button" data-like="${p.id}" aria-pressed="${liked}">${icon('heart')}${liked?'已赞':'点赞'}${p.likedBy.length?' '+p.likedBy.length:''}</button>
       <button type="button" data-reply="${p.id}" aria-expanded="${expanded}">${icon('comment')}评论${p.comments.length?' '+p.comments.length:''}</button>
@@ -71,12 +80,33 @@ function item(ctx,p,ui){
     </div>
   </article>`
 }
+function totals(ctx){
+  const id=ctx.personId??ctx.role
+  const posts=ctx.data.leisure.posts.filter(p=>p.author===id)
+  const views=posts.reduce((sum,p)=>sum+(p.views||0),0)
+  const likes=posts.reduce((sum,p)=>sum+p.likedBy.length,0)
+  const samples=posts.filter(p=>p.sample).length
+  const metric=(key,label,count,unit,symbol)=>`<div data-metric="${key}">
+    <dt><span>${icon(symbol)}</span>${label}</dt>
+    <dd><b>${count.toLocaleString('zh-CN')}</b>${unit}</dd>
+  </div>`
+  return `<section class="cc-stats" aria-label="我的文体圈">
+    <header><h3>我的文体圈</h3>${samples?`<small>含 ${samples} 条示例</small>`:''}</header>
+    <dl>
+      ${metric('posts','累计发布',posts.length,'条','camera')}
+      ${metric('views','浏览量',views,'次','eye')}
+      ${metric('likes','获得点赞',likes,'个','heart')}
+    </dl>
+  </section>`
+}
+
 export function circle(ctx){
   const {data,personId=ctx.role}=ctx
   const ui=page(ctx)
   const posts=data.leisure.posts.filter(p=>(!ui.filter||p.clubId===ui.filter)&&(ui.scope==='all'||p.author===personId))
   return `<section class="cc-page" aria-label="文体圈">
     <aside>
+      <div class="cc-filter-card">
       <div class="cc-title"><h2>文体圈</h2>
         <button type="button" data-compose>${icon('camera')}${ui.text||ui.image?'继续编辑':'发动态'}</button>
       </div>
@@ -85,6 +115,12 @@ export function circle(ctx){
         <button type="button" data-scope="mine" aria-pressed="${ui.scope==='mine'}">我的动态</button>
         <select data-filter aria-label="筛选俱乐部"><option value="">全部俱乐部</option>${options(ctx,ui.filter)}</select>
       </div>
+      <div class="cc-scope" role="status">
+        <span>${ui.filter?'已按俱乐部筛选':'所有俱乐部成员可见'} · ${posts.length} 条</span>
+        ${ui.filter?'<button type="button" data-clear-filter>清除筛选</button>':''}
+      </div>
+      </div>
+      ${totals(ctx)}
     </aside>
     <div class="cc-feed">${posts.map(p=>item(ctx,p,ui)).join('')||`<div class="cc-empty">${icon('photo')}${ui.filter?'这个俱乐部还没有符合条件的动态':'还没有动态，分享你的第一张照片吧'}</div>`}</div>
   </section>`
@@ -92,13 +128,14 @@ export function circle(ctx){
 
 function compose(ctx){
   const ui=page(ctx), personId=ctx.personId??ctx.role
-  if(!ui.text&&!ui.image&&ui.filter)ui.club=ui.filter
+  if(!ui.text&&!ui.image)ui.club=ui.filter||defaultTag(ctx,personId)
   const d=document.createElement('dialog')
   d.className='cc-editor'
   d.setAttribute('aria-label','发布文体圈动态')
   d.innerHTML=`<header><h2>发动态</h2><button type="button" data-close aria-label="关闭并保留草稿">${icon('close')}</button></header>
     <div class="cc-author">${avatar(ctx,personId)}<strong>${person(ctx,personId)}</strong>
       <select aria-label="俱乐部标签" data-club>${options(ctx,ui.club)}</select></div>
+    <small class="cc-audience">所有俱乐部成员都能看到这条动态。标签仅用于分类。</small>
     <textarea autofocus aria-label="动态内容" maxlength="500" rows="4" placeholder="分享训练趣事、活动照片，或约伙伴一起练习…">${ctx.esc(ui.text)}</textarea>
     <div class="cc-attach">
       <input type="file" hidden data-file accept="image/jpeg,image/png,image/webp">
@@ -203,10 +240,9 @@ async function loadPhoto(ctx,box){
     box.textContent='图片未载入，点击重试'
   }
 }
-export function bindCircle(host,ctx){
-  const root=host.querySelector('.cc-page')
-  if(!root)return
-  const ui=page(ctx)
+export function observePhotos(root,ctx){
+  const available=new Set(ctx.data.leisure.posts.filter(p=>p.hasImage).map(p=>p.id))
+  for(const id of pictures.keys())if(!available.has(id))pictures.delete(id)
   watcher?.disconnect()
   watcher=new IntersectionObserver((items,self)=>{
     for(const item of items)if(item.isIntersecting){
@@ -215,6 +251,23 @@ export function bindCircle(host,ctx){
     }
   },{rootMargin:'200px'})
   for(const box of root.querySelectorAll('[data-photo]'))watcher.observe(box)
+}
+export function openPhoto(ctx,btn){
+  const image=btn.querySelector('img')
+  return image?zoom(image.src):loadPhoto(ctx,btn)
+}
+let stopViews
+export function unbindCircle(){
+  stopViews?.()
+  stopViews=undefined
+}
+export function bindCircle(host,ctx){
+  unbindCircle()
+  const root=host.querySelector('.cc-page')
+  if(!root)return
+  const ui=page(ctx)
+  observePhotos(root,ctx)
+  stopViews=observeViews(root,ctx)
   function redraw(){
     root.outerHTML=circle(ctx)
     bindCircle(host,ctx)
@@ -235,12 +288,10 @@ export function bindCircle(host,ctx){
     if(!btn||ui.busy)return
     const d=btn.dataset
     if('compose' in d)return compose(ctx)
-    if(d.scope){ui.scope=d.scope;return redraw()}
-    if(d.tag){ui.filter=d.tag;return redraw()}
-    if(d.photo){
-      const image=btn.querySelector('img')
-      return image?zoom(image.src):loadPhoto(ctx,btn)
-    }
+    if(d.scope){ui.scope=d.scope;ui.filter='';return redraw()}
+    if('clearFilter' in d){ui.filter='';return redraw()}
+    if(d.tag){ui.scope='all';ui.filter=d.tag;return redraw()}
+    if(d.photo)return openPhoto(ctx,btn)
     if(d.reply){
       ui.reply=ui.reply===Number(d.reply)?0:Number(d.reply)
       for(const b of root.querySelectorAll('[data-reply]')){

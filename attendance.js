@@ -1,7 +1,7 @@
 'use strict'
 
 const {C,dateCN,year}=require('./store')
-const member='M001'
+const member='M001',lead='M002'
 function check(ok,message,status=400){
   if(!ok)throw Object.assign(new Error(message),{status})
 }
@@ -34,9 +34,9 @@ function coordinates(location){
 function act(s,input,personId=input.role){
   const {action,role,kind}=input
   check(action==='attendance.sign','未识别的签到操作')
-  check(role===member&&typeof personId==='string'&&personId.length>0&&
-    (!Object.hasOwn(input,'person')||input.person===personId)&&
-    (!Object.hasOwn(input,'personId')||input.personId===personId),'请用本人会员身份签到',403)
+  check((role===member||role===lead&&personId===lead)&&typeof personId==='string'&&personId.length>0&&
+    ['person','personId','member','memberId'].every(k=>!Object.hasOwn(input,k)||input[k]===personId),
+    '请用本人身份签到',403)
   check((kind==='activity'||kind==='training')&&input.id!=null,'请选择具体的活动或训练场次')
   const at=dateCN()
   let id=input.id,event
@@ -47,13 +47,22 @@ function act(s,input,personId=input.role){
     check(typeof id==='string'&&id.trim().length>0,'请选择活动')
     event=s.getOrder(id)
     check(event?.status==='报名中','活动未发布或已结束',409)
-    check(require('./member-activities').belongs(s,personId,event),'仅可签到本人所属俱乐部的活动',403)
-    check(s.signups(id).some(r=>r.id===personId&&r.status==='已报名'),'请先正式报名，候补成功后方可签到',409)
+    if(role===lead){
+      // Leading an event does not use one of the participants' places.
+      require('./directory').requireClub(s,role,event.clubId)
+    }else{
+      const {belongs,openForTrial}=require('./member-activities')
+      const entry=s.signups(id).find(r=>r.id===personId)
+      check(belongs(s,personId,event)||(entry?.trial&&openForTrial(event)),'请先报名该俱乐部的体验活动',403)
+      check(entry?.status==='已报名','请先正式报名，候补成功后方可签到',409)
+    }
   }
   const fix=coordinates(input.location)
-  const existing=()=>info(s,role,personId).records.find(r=>r.kind===kind&&r.id===id)
+  const existing=()=>records(s,personId,personId).records.find(r=>r.kind===kind&&r.id===id)
   const previous=existing()
   if(previous&&kind==='training'){
+    if(role===lead)require('./directory').requireClub(s,role,previous.clubId)
+    check(!previous.cancelledAt,'本场训练已取消',409)
     const t=id===1?s.training():s.one('SELECT completed FROM training_sessions WHERE id=?',id)
     check(!t.completed,'本场训练已完成',409)
   }
@@ -78,7 +87,8 @@ const recordsSql=`WITH stamps(person,kind,target,stamp,valid) AS (
   SELECT person,'training',CAST(sessionId AS TEXT),signedAt,1 FROM training_sign WHERE type='member'
   UNION ALL
   SELECT a.person,'activity',a.oid,a.at,1 FROM member_attendance a
-  JOIN registrations r ON r.oid=a.oid AND r.person=a.person AND r.status='已报名'
+  LEFT JOIN registrations r ON r.oid=a.oid AND r.person=a.person
+  WHERE r.status='已报名' OR a.person=?
   UNION ALL
   SELECT m.person,m.kind,m.target,m.at,0 FROM attendance_mark m WHERE m.kind='activity'
     AND NOT EXISTS(SELECT 1 FROM member_attendance a WHERE a.oid=m.target AND a.person=m.person)
@@ -89,16 +99,19 @@ WHERE ? IS NULL OR t.person=?
 ORDER BY COALESCE(m.at,t.stamp) DESC,t.kind,t.target`
 
 function info(s,role,personId=role){
+  if(role===member&&typeof personId==='string'&&personId)return records(s,personId,personId)
+  if(role===lead||role==='M004')return records(s,null,role===lead?lead:null)
+  return {records:[],counts:{activity:0,training:0,daily:0}}
+}
+// The leader sees the team's roll, but only their own precise location.
+function records(s,self,viewer){
   const result={records:[],counts:{activity:0,training:0,daily:0}}
-  if(![member,'M002','M004'].includes(role))return result
-  if(role===member&&(!personId||typeof personId!=='string'))return result
-  const self=role===member?personId:null
-  const stamps=s.all(recordsSql,year+'-%',dateCN().slice(0,10),self,self)
+  const stamps=s.all(recordsSql,year+'-%',dateCN().slice(0,10),lead,self,self)
   if(!stamps.length)return result
   const people=new Map(require('./directory').roster(s).people.map(p=>[p.id,p.name]))
   const events=new Map([...s.orders(),...s.showcase].map(e=>[e.id,e]))
   const lessons=new Map([[1,{...s.training(),clubId:C}]])
-  for(const t of s.all('SELECT id,title,date,clubId,location FROM training_sessions'))lessons.set(t.id,t)
+  for(const t of s.all('SELECT id,title,date,clubId,location,cancelledAt FROM training_sessions'))lessons.set(t.id,t)
   for(const stamp of stamps){
     const {person,kind,target,at,latitude,longitude,accuracy}=stamp
     const id=kind==='training'?Number(target):target
@@ -106,11 +119,13 @@ function info(s,role,personId=role){
     if(!item)continue
     const place=[...new Set([item.venueName,item.location].filter(Boolean))].join(' · ')
     const isSample=!!item.isSample
-    const valid=isSample||!!stamp.valid
+    const cancelledAt=kind==='training'&&item.cancelledAt
+    const valid=!cancelledAt&&(isSample||!!stamp.valid)
     const source=latitude!=null?'地图定位':place?'场次地点':'未定位'
-    const location=latitude!=null&&person===self?{latitude,longitude,accuracy}:null
+    const location=latitude!=null&&person===viewer?{latitude,longitude,accuracy}:null
     result.records.push({kind,id,person,name:people.get(person)||person,at:at||item.date,
-      title:item.title||item.name,date:item.date,clubId:item.clubId||'',place,location,source,isSample,valid})
+      title:item.title||item.name,date:item.date,clubId:item.clubId||'',place,location,source,isSample,valid,
+      ...(cancelledAt?{cancelledAt}:{})})
     if(valid)result.counts[kind]++
   }
   return result

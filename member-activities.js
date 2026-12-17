@@ -53,9 +53,33 @@ const samples=[
     date:'2026-12-30',startTime:'07:00',endTime:'08:00',location:'永联文体馆门前集合',
     purpose:'用一次轻松的晨跑，为这一年的跑步记录收尾。',
     plan:'按配速分组，领跑员带队热身后出发。沿途可选择短程折返，结束后回到集合点拉伸、合影。'
+  },
+  {
+    id:'TRY-ROPE',clubId:'C02',name:'趣味拔河体验赛',capacity:20,
+    date:'2026-12-23',startTime:'18:00',endTime:'19:30',location:'永联文体馆室外广场',
+    purpose:'和队友一起练习站位、握绳和节奏配合。',plan:'穿运动鞋到场，热身后分队体验。'
+  },
+  {
+    id:'TRY-GATEBALL',clubId:'C08',name:'门球入门体验日',capacity:12,
+    date:'2026-12-26',startTime:'09:00',endTime:'10:30',location:'永联门球场',
+    purpose:'学习瞄准、击球和过门的基本技巧。',plan:'现场提供球杆，分组练习后进行趣味挑战。'
+  },
+  {
+    id:'TRY-STREET',clubId:'C29',name:'零基础街舞公开课',capacity:16,
+    date:'2026-12-28',startTime:'18:30',endTime:'20:00',location:'永联文体馆舞蹈室',
+    purpose:'跟着音乐练一段简单的街舞组合。',plan:'穿舒适的运动服，跟随领舞分段练习。'
+  },
+  {
+    id:'TRY-ORCHESTRA',clubId:'C28',name:'管弦乐新年赏听会',capacity:24,
+    date:'2026-12-31',startTime:'18:30',endTime:'20:00',location:'永卓文体生活馆活动室',
+    purpose:'认识不同乐器的音色，聆听新年曲目。',plan:'乐团分声部示范，合奏后和大家交流。'
   }
 ].map(e=>({...e,isSample:true,数据来源:'演示数据',status:'报名中',budget:0,actual:null,reference:'',note:'',lines:[],logs:[]}))
 
+const cohorts=[
+  ['TRY-12',5,11],['TRY-BADMINTON',16,13],['TRY-BASKETBALL',29,12],
+  ['TRY-TABLE',41,7],['TRY-SWIM',48,9],['TRY-RUN',57,21]
+]
 // The original TRY-12 cohort is preserved on upgrade. Never overwrite a
 // participant's registration or reinsert a cancelled interactive user.
 function seedParticipants(run,all){
@@ -70,10 +94,7 @@ function seedParticipants(run,all){
       run('INSERT OR IGNORE INTO registrations(oid,person,status) VALUES(?,?,?)',oid,person,'已报名')
     }
   }
-  for(const [oid,first,count] of [
-    ['TRY-12',5,11],['TRY-BADMINTON',16,13],['TRY-BASKETBALL',29,12],
-    ['TRY-TABLE',41,7],['TRY-SWIM',48,9],['TRY-RUN',57,21]
-  ]){
+  for(const [oid,first,count] of cohorts){
     for(let i=first;i<first+count;i++){
       run('INSERT OR IGNORE INTO registrations(oid,person,status) VALUES(?,?,?)',oid,'M'+String(i).padStart(3,'0'),'已报名')
     }
@@ -102,4 +123,20 @@ function belongs(s,role,event,roster){
   return rows.some(m=>m.person_id===role&&clubs.includes(m.club_id)&&
     (!day||((!m.join_date||m.join_date<=day)&&(!m.leave_date||m.leave_date>=day))))
 }
-module.exports={samples,seedParticipants,published,publicEvent,belongs}
+// Older demos filled seats with consecutive member codes unrelated to the club.
+// Separate a matching placeholder only when that person joins or signs up.
+// Keep the seat and queue position, and never reassign a real signup or check-in.
+function separateSampleSeat(s,person,clubId){
+  if(!/^M\d{3}$/.test(person))return false
+  const n=Number(person.slice(1))
+  const group=cohorts.find(([,first,count])=>n>=first&&n<first+count)
+  if(!group)return false
+  const event=s.getOrder(group[0])
+  if(event.clubId!==clubId||belongs(s,person,event))return false
+  return !!s.run(`UPDATE registrations SET person='示例访客·'||person
+    WHERE oid=? AND person=? AND trial=0 AND status='已报名'
+    AND NOT EXISTS(SELECT 1 FROM attendance_mark WHERE kind='activity' AND target=? AND person=?)`,
+    event.id,person,event.id,person).changes
+}
+const openForTrial=e=>e.status==='报名中'&&(e.isSample||e.allowTrial===true)
+module.exports={samples,seedParticipants,published,publicEvent,belongs,openForTrial,separateSampleSeat}

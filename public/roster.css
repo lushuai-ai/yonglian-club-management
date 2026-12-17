@@ -16,6 +16,12 @@
 .yr-filter>span{margin-left:auto;color:var(--yr-muted);font-size:.94em}
 .yr-filter>span b{border-left:1px solid #d4dce3;margin-left:12px;padding-left:14px}
 .yr-filter button,.yr-empty button{color:var(--yd-burn);font-weight:600}
+.yr-filter button{white-space:nowrap}
+.yr-filter .yr-edit-profile{min-height:36px;background:#fff2e9;border:1px solid #ffd9bd;border-radius:10px;padding:6px 10px}
+.yr-filter .yr-edit-profile:hover{background:#ffe7d5;text-decoration:none}
+@media(max-width:370px){
+  .yr-filter .yr-edit-profile{flex-basis:100%}
+}
 .yr-filter button:hover,.yr-empty button:hover{text-decoration:underline}
 .yr-metrics,.yr-columns{display:grid;gap:var(--yr-gap)}
 .yr-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}

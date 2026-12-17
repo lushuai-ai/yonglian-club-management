@@ -39,9 +39,10 @@ function board(s,onlyId,context={}){
   for(const r of s.all('SELECT person,date FROM daily WHERE date LIKE ?',year+'-%')){
     add(r.person,'daily',r.date,'每日签到',r.date)
   }
-  const sessions=context.trainingHub?.sessions||[s.training(),...s.all('SELECT id,date,title FROM training_sessions')]
-  const sessionMap=new Map(sessions.map(t=>[t.id??1,t]))
-  for(const r of s.all("SELECT person,sessionId FROM training_sign WHERE type='member'")){
+  const sessions=context.trainingHub?.sessions||[s.training(),...s.all('SELECT id,date,title,cancelledAt FROM training_sessions')]
+  const sessionMap=new Map(sessions.filter(t=>!t.cancelledAt).map(t=>[t.id??1,t]))
+  // Leading a session is recorded for attendance, not member award points.
+  for(const r of s.all("SELECT person,sessionId FROM training_sign WHERE type='member' AND byRole<>'M002'")){
     const t=sessionMap.get(r.sessionId)
     if(t)add(r.person,'training',t.date,t.title,r.sessionId)
   }

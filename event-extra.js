@@ -43,6 +43,7 @@ function applyForm(s,input,order){
   order.plannedParticipants=count(input.plannedParticipants,'计划参与人数')
   check(order.plannedPerformers==null || order.plannedParticipants==null ||
     order.plannedPerformers<=order.plannedParticipants,'计划演员人数不能超过计划参与人数')
+  check(!input.venueId&&!input.slot,'活动方案只填写时间与地点，不接受场地预约，请刷新后重新提交')
   const {date,startTime,endDate,endTime,deadline}=order
   check(!startTime || time.test(startTime),'请选择有效的开始时间')
   check(!endTime || time.test(endTime),'请选择有效的结束时间')
@@ -132,4 +133,4 @@ function attachment(s,input){
   check(file,'未找到本单附件',404)
   return {image:prefix+Buffer.from(file.image).toString('base64')}
 }
-module.exports={init,applyForm,actualTotal,applySettlement,attachment}
+module.exports={init,applyForm,actualTotal,applySettlement,attachment,jpeg}

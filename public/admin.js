@@ -1,9 +1,12 @@
 import {renderRoster} from './roster.js'
+import {renderCircleAdmin} from './circle-admin.js'
 import {walletPanel} from './budget.js'
 import {eventInfo,bindEventFiles} from './event-extra.js'
 // Annual dashboard and drill-downs all use the same immutable server snapshot.
 const strokes = {
   dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  camera:'M3 8a2 2 0 0 1 2-2h3l2-3h4l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   review:'M9 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
   calendar:'M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3M8 3v4m8-4v4M3 10h18M8 15h3',
   wallet:'M20 8H5.5A2.5 2.5 0 1 1 5 3h12v5M3 5v13a2 2 0 0 0 2 2h15V8M21 12h-5a2 2 0 1 0 0 4h5z',
@@ -234,6 +237,7 @@ function dashboard(vm) {
       <button data-module="attendanceLog">${icon('check',20)}签到统计</button>
       <button data-module="coaches">${icon('users',20)}教练库与月结</button>
       <h3>组织与成果</h3>${links(['users','honor','media'])}
+      <button data-open="circleAdmin">${icon('camera',20)}文体圈管理</button>
       <button data-module="excellence">${icon('honor',20)}年度优秀会员</button>
       <button data-module="contracts">${icon('note',20)}供应商与合同</button>
       <button data-module="venues">${icon('clubs',20)}场馆与可约场次</button>
@@ -293,6 +297,51 @@ function reviewPanel(vm,view) {
   return segments(tabs,'filter',view.filter) + (rows.join('') || nothing(official?'仅台账模式下无演示申请':'当前没有相关申请'))
 }
 
+function applicationBudget({esc,money},e){
+  const settled=e.actual!=null
+  const paid=line=>line.actual??(e.lines.length===1?e.actual:null)
+  if(e.lines.every(l=>l.quantity==null&&l.unitPrice==null&&!l.covered&&!l.supplier&&!l.remark&&!l.quote)){
+    return table(['预算科目','申请金额（元）','实付（元）'],e.lines.map(l=>[esc(l.category),money(l.amount),money(paid(l))]))
+  }
+  const headings=['费用名称','数量','单位','单价','小计',...(settled?['实付']:[]),'供应商','备注']
+  const rows=e.lines.map(l=>{
+    const unit=l.unit||l.quote?.unit
+    // Old orders could override a quote's total. Never present a reference price as the approved price.
+    const quantity=l.quantityExpression||l.quantity
+    const price=l.unitPrice??(l.quote?.price!=null&&l.quote.price*l.quantity===l.amount?l.quote.price:null)
+    const cells=[
+      esc(l.category),esc(quantity??'—'),esc(unit||'—'),
+      l.covered||price==null?'—':money(price),
+      l.covered?'<span class="yd-tag yd-muted">外部承担</span>':money(l.amount),
+      ...(settled?[l.covered?'—':money(paid(l))]:[]),
+      esc(l.supplier||l.quote?.supplier||'—'),esc(l.remark||'—')
+    ]
+    return `<tr>${cells.map((v,i)=>`<td data-label="${headings[i]}">${v}</td>`).join('')}</tr>`
+  })
+  return `<div class="yd-expenses"><table aria-label="本队预算明细，金额单位为元">
+    <thead><tr>${headings.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.join('')}</tbody>
+    <tfoot><tr><th colspan="4" scope="row">本队合计</th><td data-label="预算">¥${money(e.budget)}</td>
+    ${settled?`<td data-label="实付">¥${money(e.actual)}</td>`:''}<td colspan="2"></td></tr></tfoot>
+  </table></div>`
+}
+
+function teachingAssignment({data,esc}){
+  const coaches=data.trainingHub.coaches.filter(c=>c.active)
+  return `<fieldset class="yd-teaching">
+    <legend>授课安排（选填）</legend>
+    <div class="yd-teaching-mode">
+      <label><input type="radio" name="teachingMode" value="none" checked>不指定</label>
+      <label><input type="radio" name="teachingMode" value="coach">授课教练</label>
+      <label><input type="radio" name="teachingMode" value="unit">授课单位</label>
+    </div>
+    <div class="yd-teaching-coaches">${coaches.length?coaches.map(c=>`
+      <label><input type="radio" name="coachId" value="${esc(c.id)}">
+        <span>${esc(c.name)}<small>可教课程 · ${esc(c.courses.join('、'))}</small></span></label>`).join(''):'请先在教练库中确认教练及课程'}</div>
+    <input name="teachingUnit" aria-label="授课单位名称" maxlength="80" placeholder="填写授课单位全称">
+    <small>审批通过后，负责人可在关联训练时查看。</small>
+  </fieldset>`
+}
 function eventPanel(vm,view) {
   const {ctx:{data,esc,money},stats}=vm
   const e=vm.events.find(row=>row.id===view.id)
@@ -318,6 +367,7 @@ function eventPanel(vm,view) {
   const form=`<section class="yd-decision">
     <h3>${audit?'结算审核':'活动审批'}</h3>
     <p${diff<0?' class="yd-danger"':''}>${statusHint}</p>
+    ${reviewable&&!audit?teachingAssignment(vm.ctx):''}
     <label>审核意见<textarea name="note" rows="3" maxlength="1000" placeholder="${audit?'退回':'驳回'}时请填写原因"></textarea></label>
     <div role="alert" class="yd-danger"></div>
     <div class="yd-actions">
@@ -343,7 +393,7 @@ function eventPanel(vm,view) {
     ${esc(e.clubName)} · ${esc(e.date)}${e.reference?`　参考 ${esc(e.reference)}`:''}</div>
     <div class="yd-event-grid${reviewable?' yd-to-review':''}"><div>
       ${meta}${financial}
-      ${block('申请明细',table(['预算科目','申请金额（元）','实付（元）'],e.lines.map(row=>[esc(row.category),money(row.amount),money(row.actual??(e.lines.length===1?e.actual:null))])))}
+      ${block('预算明细（元）',applicationBudget(vm.ctx,e))}
       ${references}${eventInfo(vm.ctx,e,true)}
       <button class="yd-textbtn" data-module="poster" data-id="${esc(e.id)}">设计宣传海报 ${icon('right',14)}</button>
       ${e.purpose?block('活动目的',`<p class="yd-pre">${esc(e.purpose)}</p>`):''}
@@ -361,6 +411,21 @@ export function renderAdmin(root,ctx) {
   const redraw=()=>renderAdmin(root,ctx)
   const url=new URL(location.href)
   const panel=url.searchParams.get('panel')
+  function back(){
+    if(history.state?.fromDashboard){history.back();return}
+    const home=new URL(location.href)
+    home.searchParams.delete('panel')
+    home.searchParams.delete('club')
+    history.replaceState(null,'',home)
+    redraw()
+  }
+  if(panel==='circleAdmin'){
+    display.circle??={club:'',query:''}
+    root.replaceChildren(shell)
+    renderCircleAdmin(shell,ctx,display.circle,{icon,back})
+    return
+  }
+  display.circle=null
   if(['users','clubs','importMembers'].includes(panel)){
     if(panel==='importMembers'&&!history.state?.memberImport){
       url.searchParams.set('panel','users')
@@ -369,15 +434,7 @@ export function renderAdmin(root,ctx) {
     display.directory??={club:url.searchParams.get('club')||'',query:'',clubQuery:'',scope:'all',page:1,nested:!!display.previous}
     root.replaceChildren(shell)
     renderRoster(shell,vm,display.directory,{
-      icon,segments,count,
-      back(){
-        if(history.state?.fromDashboard){history.back();return}
-        const home=new URL(location.href)
-        home.searchParams.delete('panel')
-        home.searchParams.delete('club')
-        history.replaceState(null,'',home)
-        redraw()
-      },
+      icon,segments,count,back,
       switchSource(source){
         display.official=source==='official'
         redraw()
@@ -433,10 +490,10 @@ export function renderAdmin(root,ctx) {
     if(message)message.hidden=matches>0
   }
   function open({open:page,id,filter}) {
-    if(page==='clubs'||page==='users'){
+    if(page==='clubs'||page==='users'||page==='circleAdmin'){
       display.previous=active?{active:{...active,scroll:dialog.scrollTop},stack:[...stack],official:vm.official}:null
       const target=new URL(location.href)
-      target.searchParams.set('panel','users')
+      target.searchParams.set('panel',page==='circleAdmin'?'circleAdmin':'users')
       history.pushState({fromDashboard:true},'',target)
       redraw()
       return
@@ -461,13 +518,37 @@ export function renderAdmin(root,ctx) {
       input.focus()
       return
     }
+    const decision={id:e.id,approve,note}
+    const teaching=dialog.querySelector('.yd-teaching')
+    if(approve&&!audit){
+      const mode=teaching.querySelector('[name=teachingMode]:checked').value
+      if(mode==='coach'){
+        decision.coachId=teaching.querySelector('[name=coachId]:checked')?.value
+        if(!decision.coachId){
+          alert.textContent='请选择授课教练，或改为不指定'
+          const first=teaching.querySelector('[name=coachId]')||teaching.querySelector('[name=teachingMode][value=none]')
+          first.focus()
+          return
+        }
+      }else if(mode==='unit'){
+        const unit=teaching.querySelector('[name=teachingUnit]')
+        decision.teachingUnit=unit.value.trim()
+        if(!decision.teachingUnit){
+          alert.textContent='请填写授课单位名称，或改为不指定'
+          unit.focus()
+          return
+        }
+      }
+    }
     busy=true
+    if(teaching)teaching.disabled=true
     dialog.querySelectorAll('button').forEach(b=>b.disabled=true)
     input.readOnly=true
     try{
-      await ctx.act(audit?'audit':'review',{id:e.id,approve,note})
+      await ctx.act(audit?'audit':'review',decision)
     }catch(err){
       busy=false
+      if(teaching)teaching.disabled=false
       dialog.querySelectorAll('button').forEach(b=>b.disabled=false)
       input.readOnly=false
       alert.textContent=err.message
@@ -513,6 +594,7 @@ export function renderAdmin(root,ctx) {
     if(e.target.matches('[data-club]'))focusClub(e.target.value)
   })
   shell.addEventListener('input',e=>{
+    if(e.target.closest('.yd-decision'))dialog.querySelector('.yd-decision [role=alert]').textContent=''
     if(e.target.matches('input[type=search]'))filterRows(e.target)
     if(e.target.matches('textarea[name=draft]'))active.draft=e.target.value
   })
@@ -594,7 +676,7 @@ function trainingDetail(vm) {
   return metrics(stats)+`<div class="yd-muted-box">已填训练成本　${stats.cost==null?'未填':'¥'+vm.ctx.money(stats.cost)}　缺失成本不作零元计算。<br><button class="yd-textbtn" data-module="sessions">按月份和俱乐部核对成本 →</button></div>`+
     block('合唱俱乐部',metrics(stats.choir))+
     (!official?`<div class="yd-muted-box">${sourceTag(true)}　${esc(t.date)} ${esc(t.title)} · ${t.completed?'已完成':'尚未计入训练统计'}<p>
-      会员${t.member?'已':'未'}签到　教师${t.teacher?'已':'未'}签到　当场教师课时 ${t.teacher?t.hours:0}</p></div>`:'')+
+      会员${t.member?'已':'未'}签到　教练${t.teacher?'已':'未'}签到　当场教练课时 ${t.teacher?t.hours:0}</p></div>`:'')+
     (!official&&trainingHub.rows.length?block('已完成场次',table(['场次','日期','训练名称','俱乐部','成本'],trainingHub.sessions.filter(r=>r.completed).map(r=>[
       '#'+r.id,esc(r.date),esc(r.title),esc(clubNames(vm,[r.clubId])),r.cost==null?'未填':'¥'+vm.ctx.money(r.cost)
     ]))):'')+
@@ -612,7 +694,7 @@ function mediaDetail(vm) {
 function infoPanel() {
   return block('统计年度','2026 年。台账来自本机导入的年度样本，演示申请、会籍、年度额度和现场签到单独标记。')+
     block('如何统计','会员按人员编号跨会去重，活动按原单编号去重。演示活动通过审批后计入。预算在提交时预占，结算通过后按实付入账。')+
-    block('训练与宣传','训练以月度台账及已完成的现场场次为准，教师签到与日常打卡不增加会员参训人次。未关联活动的历史宣传只计入全局。')+
+    block('训练与宣传','训练以月度台账及已完成的现场场次为准，教练签到与日常打卡不增加会员参训人次。未关联活动的历史宣传只计入全局。')+
     block('演示范围','角色切换用于本机演示，未接入正式鉴权、外部通知及支付系统。')
 }
 function summaryPanel(vm,view) {

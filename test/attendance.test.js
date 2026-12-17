@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const {openStore,dateCN}=require('../store')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
+const image=require('./fixtures/coach-photo.cjs')
 
 const member='M001',lead='M002',coach='M003',admin='M004'
 const fix={latitude:31.2345,longitude:120.2345,accuracy:7.5}
@@ -46,7 +47,8 @@ test('正式活动按本人和场次去重，签到同步到场名单，结束�
     assert.equal(view(viewer).records[0].source,'地图定位')
     assert.equal(view(viewer).records[0].location,null)
   }
-  assert.deepEqual(view(coach).records,[])
+  assert.throws(()=>view(coach),{status:403})
+  assert.deepEqual(snapshot(s,member,coach).attendance.records,[])
   assert.equal(snapshot(s,lead).events[0].signups[0].attended,true)
   assert.throws(()=>act(member,'cancel',{id}),/签到/)
   assert.equal(score(),0)
@@ -71,9 +73,10 @@ test('候补、非本会、冒名及非法定位均不能写入，体验签到�
   assert.throws(()=>sign('activity','TRY-BASKETBALL'),{status:403})
   const id='TRY-12'
   act(member,'signup',{id})
-  for(const role of [lead,coach,admin]){
+  for(const role of [coach,admin]){
     assert.throws(()=>act(role,'attendance.sign',{kind:'activity',id}),{status:403})
   }
+  assert.throws(()=>act(lead,'attendance.sign',{kind:'activity',id:'TRY-TENNIS'}),{status:403})
   assert.throws(()=>act(member,'attendance.sign',{kind:'activity',id,person:coach}),{status:403})
   for(const bad of [{latitude:91},{longitude:-181},{accuracy:-1},{latitude:'1'},{accuracy:Infinity}]){
     assert.throws(()=>sign('activity',id,{...fix,...bad}),/定位/)
@@ -91,6 +94,84 @@ test('候补、非本会、冒名及非法定位均不能写入，体验签到�
   assert.deepEqual(view().records,[])
 })
 
+test('负责人以带队身份签到本队活动，按人按场去重，不占名额或代替教练凭证',t=>{
+  const {s,act,sign,view}=fixture(t)
+  const {id}=act(lead,'submit',{...form,capacity:1})
+  const mark=(extra={})=>act(lead,'attendance.sign',{kind:'activity',id,...extra})
+  assert.throws(()=>mark(),/未发布/)
+  act(admin,'review',{id,approve:true})
+  assert.equal(act(member,'signup',{id}).status,'已报名')
+  sign('activity',id,fix)
+  for(const key of ['person','personId','member','memberId','demoMember']){
+    assert.throws(()=>mark({[key]:member}),{status:403})
+  }
+  const result=mark({location:fix})
+  assert.equal(result.duplicate,false)
+  assert.equal(result.record.person,lead)
+  assert.equal(result.record.name,s.roles[lead].name)
+  assert.deepEqual(result.record.location,fix)
+  assert.deepEqual(mark(),{duplicate:true,record:result.record})
+  assert.equal(view(lead).counts.activity,2)
+  assert.equal(view(lead).records.find(r=>r.person===member).location,null)
+  assert.ok(view(admin).records.every(r=>r.location===null))
+  assert.equal(view(member).counts.activity,1)
+  assert.deepEqual(act(lead,'roster.view',{kind:'event',id}).rows.map(r=>r.id),[member])
+  act(lead,'end',{id})
+  assert.throws(()=>mark(),/结束/)
+  assert.throws(()=>act(lead,'settle',{id,actual:500}),/教练/)
+  act(lead,'coachProof.event',{id,coachProof:{name:'陈老师',image}})
+  assert.equal(view(lead).counts.activity,2)
+  assert.equal(act(admin,'merit.board').rows.find(p=>p.id===lead).points,0)
+  const sample=mark({id:'TRY-12'})
+  assert.ok(sample.record.valid&&sample.record.isSample)
+  assert.equal(view(lead).counts.activity,3)
+})
+
+test('负责人训练签到纳入出勤，与报名人数、教练课时分开，可独立提交教练打卡照片',t=>{
+  const {s,act,view}=fixture(t)
+  const mark=(id=1,extra={})=>act(lead,'attendance.sign',{kind:'training',id,...extra})
+  assert.throws(()=>mark(),/通知/)
+  act(lead,'notify')
+  assert.throws(()=>mark(1,{personId:member}),{status:403})
+  const {record}=mark(1,{location:fix})
+  assert.deepEqual(mark('1'),{duplicate:true,record})
+  assert.equal(record.person,lead)
+  assert.equal(s.training().member,false)
+  assert.equal(s.training().teacher,false)
+  assert.equal(view(member).counts.training,0)
+  assert.equal(view(lead).counts.training,1)
+  const session=()=>snapshot(s,lead).trainingHub.sessions.find(t=>t.id===1)
+  assert.equal(session().attendances,1)
+  assert.equal(session().signupCount,0)
+  assert.throws(()=>act(lead,'complete'),/教练/)
+  act(lead,'complete',{coachProof:{name:'陈老师',image}})
+  assert.throws(()=>mark(),/完成/)
+  assert.equal(session().coachProof.name,'陈老师')
+  assert.equal(session().attendances,1)
+  assert.equal(session().teacher,true)
+  assert.equal(view(admin).counts.training,1)
+  assert.equal(act(admin,'merit.board').rows.find(p=>p.id===lead).points,0)
+})
+
+test('跨俱乐部排期按负责人当前授权限制签到，已有记录不能越权重放',t=>{
+  const {s,act,sign,view}=fixture(t)
+  const schedule={title:'赛前训练',course:'合唱排练',coachId:coach,hours:2,venueId:'V01',slot:'18:00–19:30',date:'2026-12-20',notify:true}
+  const {ids:[mine]}=act(admin,'training.schedule',{...schedule,clubId:'C21'})
+  const {ids:[other]}=act(admin,'training.schedule',{...schedule,clubId:'C02',date:'2026-12-21'})
+  const mark=id=>act(lead,'attendance.sign',{kind:'training',id})
+  assert.throws(()=>mark(other),{status:403})
+  sign('training',mine)
+  assert.equal(mark(mine).duplicate,false)
+  assert.equal(mark(mine).duplicate,true)
+  assert.equal(view(lead).counts.training,2)
+  assert.equal(act(lead,'roster.view',{kind:'training',id:mine}).registered,1)
+  s.seed.role_assignment.find(r=>r.person_id===lead).club_id='C02'
+  assert.throws(()=>mark(mine),{status:403})
+  assert.equal(view(lead).counts.training,0)
+  assert.equal(mark(other).record.clubId,'C02')
+  assert.equal(view(lead).counts.training,1)
+})
+
 test('训练签到复用实际点名，按通知及会籍限制，兼容旧入口，教师签到不计会员人次',t=>{
   const {act,sign,view,score,s}=fixture(t)
   assert.throws(()=>sign('training',1),/通知/)
@@ -105,11 +186,12 @@ test('训练签到复用实际点名，按通知及会籍限制，兼容旧入�
   assert.equal(initial.record.title,s.training().title)
   assert.deepEqual(sign('training','1'),{duplicate:true,record:initial.record})
   act(member,'checkin')
-  act(coach,'checkin')
+  assert.throws(()=>act(coach,'checkin'),{status:403})
   assert.deepEqual(view().counts,{activity:0,training:2,daily:0})
   assert.equal(score(),4)
   assert.equal(snapshot(s,lead).trainingHub.sessions.find(t=>t.id===1).attendances,1)
-  act(lead,'complete')
+  act(lead,'complete',{coachProof:{name:'陈老师',image}})
+  assert.equal(snapshot(s,lead).trainingHub.sessions.find(t=>t.id===1).teacher,true)
   assert.throws(()=>sign('training',1),/已完成/)
   assert.equal(snapshot(s,admin).stats.attendances,1563)
   assert.equal(view().counts.training,2)
@@ -118,8 +200,9 @@ test('训练签到复用实际点名，按通知及会籍限制，兼容旧入�
 test('跨会审批按场次当天会籍隔离，导入会籍仅开放有效期内的活动与训练',t=>{
   const {s,act,sign}=fixture(t)
   const clubId='C02',date='2026-12-18',name='会籍范围测试赛',title='会籍范围专项训练'
+  s.seed.role_assignment.find(r=>r.person_id===lead).club_id=clubId
   const {id}=act(lead,'submit',{...form,clubId,date,name})
-  const {requestId}=act(lead,'training.apply',{title,clubId,date,course:'合唱排练',coachId:coach,
+  const {requestId}=act(lead,'training.apply',{title,clubId,date,eventId:'',
     hours:2,weeks:2,venueId:'V01',slot:'18:00–19:30'})
   const mine=()=>snapshot(s,member)
   assert.deepEqual(mine().trainingHub.requests,[])

@@ -54,6 +54,31 @@
 .tr-card .tr-actions{margin-top:auto;padding-top:9px}
 .tr-box>.tr-actions{margin-top:12px}
 .tr-box .tr-stats{margin:12px 0 0}
+.tr-proof{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:13px 15px;border-radius:12px;background:#f6f7fa;margin-top:12px}
+.tr-proof>div{flex:1 1 220px;min-width:0}
+.tr-proof p{font-size:13px;line-height:1.6;margin-top:3px;color:#536277}
+.tr-proof-saved{background:#edf9f5;color:#0b705a}
+.tr-proof-saved p{color:#406c61}
+.tr-proof-saved .tr-btn{color:#066654}
+.tr-day{margin-top:20px}
+.tr-day-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tr-day-title::before{content:"";width:4px;height:16px;background:#f46428;border-radius:3px}
+.tr-day-title time{font-weight:650;font-size:15px}
+.tr-day-title small{margin-left:auto}
+.tr-box.tr-cancelled{background:#fff9f6;border-color:#f5dbcd}
+.tr-cancelled .tr-chip,.tr-box p.tr-cancelled-info{color:#a63c20}
+.tr-cancelled .tr-chip{background:#ffe7dc}
+.tr-box p.tr-cancelled-info{margin-top:6px}
+.tr-actions .tr-cancel{margin-right:auto;color:#a73723;border-color:#f2d5cd}
+.tr-actions .tr-cancel:hover{background:#fff1ed}
+.tr-filters [data-filter-day]{padding:6px 10px}
+@container(max-width:520px){
+  .tr-proof{padding:12px}
+  .tr-proof .tr-btn{width:100%}
+  .tr-proof-saved .tr-btn{background:white;padding:7px 10px}
+  .tr-session .tr-actions:has(.tr-cancel){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tr-session .tr-actions .tr-cancel{margin:0}
+}
 .tr-grid{border:1px solid #e9ecf0;border-radius:12px;margin-top:14px;overflow-x:auto}
 .tr-grid table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
 .tr-grid :is(td,th){padding:12px;min-width:6em;vertical-align:middle}
@@ -117,7 +142,17 @@ body:has(.tr-application[open]){overflow:hidden}
 .tr-application nav{background:#fff}
 .tr-application .tr-return{padding-left:10px}
 .tr-application .tr-body{width:min(100%,1200px);align-self:center}
-.tr-application .tr-body:has([data-form=apply]){width:min(100%,900px)}
+.tr-application .tr-sessions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(450px,100%),1fr));gap:16px}
+.tr-application .tr-sessions .tr-box{display:flex;flex-direction:column;margin-top:0;min-width:0}
+.tr-application .tr-sessions .tr-actions{margin-top:auto;padding-top:14px}
+.tr-application .tr-sessions .tr-proof{flex:1}
+@container(min-width:930px){
+  .tr-application .tr-sessions .tr-session:only-child:has(.tr-proof){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(365px,1fr);gap:0 24px
+  }
+  .tr-session:only-child .tr-proof{margin-top:0}
+  .tr-session:only-child .tr-actions{grid-column:1/-1}
+}
 .tr-application .tr-note{background:#fff3e8;color:#925128}
 .tr-application .tr-form{padding:22px;border:1px solid #e9edf0;border-radius:16px;background:#fff}
 .tr-application .tr-form>.tr-actions{margin-bottom:-6px;bottom:-28px;border-top:1px solid #e9edf0}
@@ -146,5 +181,55 @@ body:has(.tr-application[open]){overflow:hidden}
   .tr-decision .tr-btn{flex:1}
   .tr-application nav .tr-btn{padding-inline:6px}
   .tr-application .tr-costs label{font-size:11px}
+}
+
+/* Inline training application, including repeat schedules and returned applications. */
+.tr-application .tr-form.tr-plan{
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px;
+  max-width:none;margin:0;padding:0;background:none;border:0
+}
+.tr-plan .tr-block{
+  min-width:0;padding:20px;background:#fff;border:1px solid #e6e9ee;border-radius:16px;
+  box-shadow:0 3px 9px #172c4704
+}
+.tr-plan .tr-block>:is(h3,.tr-line){margin-bottom:12px}
+.tr-plan .tr-time{grid-column:2}
+.tr-plan[data-form=schedule] .tr-time{grid-row:1/3}
+.tr-plan [data-choice=eventId] .bk-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+.tr-plan [data-choice=eventId] button{padding:9px 12px;text-align:left}
+.tr-plan [data-teaching]{margin-top:15px;border-top:1px solid #eef0f4}
+.tr-plan [data-teaching] .tr-note{margin-bottom:0;line-height:1.7}
+.tr-plan .tr-dates{display:grid;grid-template-columns:minmax(150px,1.4fr) repeat(2,minmax(0,1fr));gap:12px}
+.tr-plan .tr-block label{min-width:0}
+.tr-plan .tr-block input{width:100%;box-sizing:border-box}
+.tr-plan .tr-block .tr-sub{margin-top:9px;font-size:12px}
+.tr-plan [data-booking]{border-top:1px solid #eef0f4;padding-top:13px}
+.tr-application .tr-plan>.tr-actions{
+  z-index:1;justify-content:space-between;margin:0;border:1px solid #e6e9ee;
+  border-radius:14px;padding:12px 18px;box-shadow:0 -5px 20px #24394c08
+}
+.tr-plan>.tr-actions .tr-btn{min-height:42px;padding-inline:28px}
+.tr-plan>.tr-actions .tr-sub{flex:1;min-width:220px}
+@media (min-width:901px) and (max-height:900px){
+  .tr-application .tr-body:has(.tr-plan){padding-block:12px}
+  .tr-application .tr-form.tr-plan{gap:12px}
+  .tr-plan .tr-block{padding:14px 18px}
+  .tr-plan .tr-block>:is(h3,.tr-line){margin-bottom:8px}
+  .tr-plan .tr-block :is(.bk-choice,[data-booking],[data-slots]){margin-top:10px}
+  .tr-plan .tr-block [data-booking]{padding-top:9px}
+  .tr-application .tr-plan>.tr-actions{bottom:-12px;padding-block:8px}
+}
+@container (max-width:900px){
+  .tr-application .tr-form.tr-plan{grid-template-columns:minmax(0,1fr);gap:12px}
+  .tr-plan .tr-time,.tr-plan[data-form=schedule] .tr-time{grid-column:auto;grid-row:auto}
+  .tr-plan .tr-block{padding:16px}
+}
+@container (max-width:520px){
+  .tr-plan .tr-dates{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tr-plan .tr-dates label:first-child{grid-column:1/-1}
+  .tr-plan .tr-block{padding:13px}
+  .tr-plan .tr-costs input{padding-inline:6px}
+  .tr-application .tr-plan>.tr-actions{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .tr-plan>.tr-actions .tr-sub,.tr-plan>.tr-actions .tr-check{flex-basis:100%;font-size:12px}
 }
 

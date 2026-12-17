@@ -1,12 +1,14 @@
 import {activityArt} from './activity-art.js'
+import {clubCard} from './club-profile.js'
+import {profileCard} from './coach-profile.js'
 
 export const showcase=data=>data.showcase||[data.sample].filter(Boolean)
 export const activePerson=ctx=>ctx.role==='M001'?(ctx.personId||ctx.role):ctx.role
 export function personName(ctx,id=activePerson(ctx)){
   return ctx.data.people?.find(p=>p.id===id)?.name||ctx.roles[id]?.name||id
 }
-export function greeting(ctx,teams){
-  const mine=upcoming(ctx.data).filter(e=>own(e,activePerson(ctx))==='已报名').length
+export function greeting(ctx,teams,items){
+  const mine=items.filter(e=>!e.wait).length
   const name=personName(ctx)
   return `<div class="mc-hello">
     <span class="mc-kicker">永联文体　/　会员中心</span>
@@ -45,7 +47,7 @@ export function greeting(ctx,teams){
 const published=e=>!['待审批','已驳回'].includes(e.status)
 const live=data=>data.events.filter(e=>published(e)&&e.status==='报名中')
   .sort((a,b)=>(b.publishedAt||'').localeCompare(a.publishedAt||''))
-export const upcoming=data=>[...live(data),...showcase(data)]
+export const upcoming=data=>[...live(data),...showcase(data),...(data.otherActivities||[])]
 const archiveRows=data=>[...data.events.filter(e=>published(e)&&e.status!=='报名中'),...data.archives
   .slice().sort((a,b)=>(b.start_date||'').localeCompare(a.start_date||''))]
 const clubIds=e=>e.club_ids||[e.clubId||'C21']
@@ -77,7 +79,7 @@ function tile(ctx,e){
   const {esc,role,data}=ctx
   const person=activePerson(ctx)
   const mine=own(e,person),n=count(e),waiting=n>=e.capacity
-  const join=!mine&&!closed(e)&&(role==='M001'||sample(e)&&role==='M003')
+  const join=!mine&&!closed(e)&&role==='M001'
   const demo=sample(e)
   const label=demo?'体验场':(e.publisher?esc(e.publisher)+' 发起':'负责人发起')
   return `<article class="mc-event" data-activity="${esc(e.id)}">
@@ -91,26 +93,31 @@ function tile(ctx,e){
     </button>
     <div class="mc-action">
       <div class="mc-tally"><span><b>${n}</b> / ${e.capacity} 人</span><progress value="${n}" max="${e.capacity}" aria-label="已报名人数"></progress></div>
-      ${join?`<button data-do="signup" data-id="${esc(e.id)}" class="mc-cta ${waiting?'wait':''}">${waiting?'加入候补':'立即报名'}</button>`:
+      ${join?`<button data-do="signup" data-id="${esc(e.id)}" class="mc-cta ${waiting?'wait':''}">${waiting?'加入候补':e.outsideClub?'报名体验':'立即报名'}</button>`:
         `<button ${detail(e,esc)} class="mc-cta secondary">${mine?'我的报名':'查看详情'}</button>`}
     </div>
   </article>`
 }
 const grid=(ctx,list)=>`<div class="mc-grid">${list.map(e=>tile(ctx,e)).join('')}</div>`
-function archiveTime(e){
-  if(e.date)return schedule(e)
-  if(!e.start_date)return e.date_raw||'2026 年'
-  return dateText(e.start_date)+(e.end_date&&e.end_date!==e.start_date?' 至 '+dateText(e.end_date):'')
+function archiveTime(e,includeYear=false){
+  const start=e.date||e.start_date
+  if(!start)return e.date_raw||(e.year?e.year+' 年':'日期待定')
+  const prefix=includeYear?start.slice(0,4)+'年':''
+  if(e.date)return prefix+schedule(e)
+  return prefix+dateText(start)+(e.end_date&&e.end_date!==start?' 至 '+dateText(e.end_date):'')
 }
 function recapList(ctx,rows){
   const {data,esc}=ctx
   return `<div class="mc-reviews">${rows.map(e=>{
     const people=e.participant_count??e.participants
+    const joint=ctx.role==='M002'&&clubIds(e).length>1
+    const caption=joint?`联合活动 · ${clubIds(e).length} 家俱乐部参与`:clubNames(data,e)||e.organizer||'年度活动'
+    const count=people==null?'':joint?' · 全场 '+esc(people)+' 人':'　·　'+esc(people)+' 人参与'
     return `<button class="mc-recap" data-go="recap" data-id="${esc(e.id)}">
       ${image(data,e)}
-      <span><span class="mc-sub">${esc(archiveTime(e))}${people!=null?'　·　'+esc(people)+' 人参与':''}</span>
+      <span><span class="mc-sub">${esc(archiveTime(e,ctx.role==='M002'))}${count}</span>
       <strong>${esc(e.name)}</strong>
-      <span class="mc-sub">${esc(clubNames(data,e)||e.organizer||'年度活动')}</span></span>
+      <span class="mc-sub">${esc(caption)}</span></span>
       ${arrow}
     </button>`
   }).join('')}</div>`
@@ -137,14 +144,16 @@ function activitySession(e,person){
 }
 export function availableActivities(ctx){
   const person=activePerson(ctx)
-  return upcoming(ctx.data).filter(e=>!own(e,person)&&!closed(e)&&count(e)<e.capacity)
+  return upcoming(ctx.data).filter(e=>!e.outsideClub&&!own(e,person)&&!closed(e)&&count(e)<e.capacity)
     .map(e=>({...activitySession(e,person),requiresSignup:true}))
 }
 export function reminders(ctx){
   const {data}=ctx,person=activePerson(ctx)
-  const events=upcoming(data).filter(e=>own(e,person)).map(e=>activitySession(e,person))
+  const leading=ctx.role==='M002'
+  const events=upcoming(data).filter(e=>leading?e.clubId===data.managedClubId&&e.status==='报名中':own(e,person))
+    .map(e=>activitySession(e,person))
   const lessons=data.trainingHub.sessions
-    .filter(t=>t.notified&&!t.completed&&t.roster.includes(person))
+    .filter(t=>t.notified&&!t.completed&&(leading?t.clubId===data.managedClubId:t.registered&&t.roster.includes(person)))
     .map(t=>({...t,...eventTimes(t),lesson:true,name:t.title,place:t.location}))
   return [...events,...lessons].sort((a,b)=>a.date.localeCompare(b.date)||
     (a.start||'24:00').localeCompare(b.start||'24:00'))
@@ -174,36 +183,47 @@ export function agenda(ctx,items){
     ${items.some(e=>e.wait)?'<p class="mc-wait-note">候补尚未确认名额，递补成功后会显示“已报名”。</p>':''}
   </section>`
 }
-export function recentTraining(ctx,lessons,filter){
+export function recentTraining(ctx,rows){
   const {data,esc}=ctx
-  const rows=lessons.filter(t=>!filter.club||filter.club===t.clubId)
   const all=`<button class="mc-more" data-module="sessions">全部训练 <span aria-hidden="true">→</span></button>`
   const card=t=>{
     const coach=data.trainingHub.coaches.find(c=>c.id===t.coachId)
-    const info=[clubNames(data,t),coach?.name].filter(Boolean).join(' · ')
+    const info=[clubNames(data,t),t.teachingUnit||coach?.name||'自主训练'].filter(Boolean).join(' · ')
     return `<article class="mc-training-card" data-session-id="${esc(t.id)}">
       <div class="mc-training-head">${image(data,{name:t.name,clubId:t.clubId})}
         <div><small>${esc(info)}</small><h3>${esc(t.name)}</h3></div></div>
       <p>${clock}<b>${esc(dateText(t.date))}　${esc(t.time)}</b></p>
-      <p>${esc(t.place||'地点待定')} · ${esc(t.hours)} 课时</p>
+      <p>${esc(t.place||'地点待定')} · ${esc(t.hours)} 课时${t.signupCount>0?` · ${esc(t.signupCount)} 人报名`:''}</p>
+      ${t.eventName?`<p>对应活动 · ${esc(t.eventName)}</p>`:''}
       ${t.member?tag('已签到','attended'):`<button class="mc-sign" data-do="checkin" data-session="${esc(t.id)}">训练签到</button>`}
     </article>`
   }
   return `<section id="mc-training" aria-labelledby="mc-training-title" tabindex="-1">
-    <div class="mc-title"><h2 id="mc-training-title">近期训练${total(rows.length)}</h2>${all}</div>
+    <div class="mc-title"><h2 id="mc-training-title">我的训练提醒${total(rows.length)}</h2>${all}</div>
     ${rows.length?`<div class="mc-training-grid">${rows.slice(0,3).map(card).join('')}</div>`:
-      `<div class="mc-soft-empty">${filter.club?'该俱乐部':'你加入的俱乐部'}暂无近期训练。训练申请获批后，可在这里查看上课时间、地点并签到。</div>`}
+      '<div class="mc-soft-empty">暂无已报名的训练。去「全部训练」选择场次报名后，就能在这里签到。</div>'}
   </section>`
 }
 export function discovery(ctx,filter){
   const person=activePerson(ctx)
   const events=upcoming(ctx.data).filter(e=>!own(e,person))
-  const rows=events.filter(e=>!filter.club||clubIds(e).includes(filter.club))
+  const rows=events.filter(e=>!e.outsideClub&&(!filter.club||clubIds(e).includes(filter.club)))
+  const others=events.filter(e=>e.outsideClub&&!closed(e)).sort((a,b)=>
+    Number(!!a.isSample)-Number(!!b.isSample)||a.date.localeCompare(b.date)||(a.startTime||'').localeCompare(b.startTime||''))
   const mine=ctx.data.memberships.filter(m=>m.person_id===person)
-  return title('近期活动'+total(rows.length),clubSelector(ctx,mine.map(m=>({clubId:m.club_id})),filter.club))+
-    (rows.length?grid(ctx,rows):'<div class="mc-soft-empty">当前没有其他活动，已报名和候补场次请看下方提醒。</div>')
+  const selector=clubSelector(ctx,mine.map(m=>({clubId:m.club_id})),filter.club)
+  const expanded=!!filter.moreClubs
+  return `<section class="mc-own" aria-label="我所在俱乐部的近期活动">
+    ${title('我所在俱乐部的近期活动'+total(rows.length),selector)}
+    ${rows.length?grid(ctx,rows):'<div class="mc-soft-empty">暂无可报名的本队活动，已报名和候补场次请看上方「我的活动提醒」。</div>'}
+  </section>
+  <section class="mc-others" aria-label="其他俱乐部的活动">
+    ${title('其他俱乐部的活动'+total(others.length),`<button class="mc-more" data-do="moreClubs" aria-expanded="${expanded}" aria-controls="mc-explore"><span>${expanded?'收起':'更多'}</span>${arrow}</button>`)}
+    <div id="mc-explore">${others.length?grid(ctx,others):'<div class="mc-soft-empty">暂无其他俱乐部开放体验的活动。</div>'}</div>
+  </section>`
 }
 const medal='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="9" r="6.6"/><path d="m7.8 14-1.4 7.2 5.6-3 5.6 3-1.4-7.2M10 9l1.4 1.5 3-3.2"/></svg>'
+export {archiveRows,recapList,medal}
 export function yearReview(ctx,filter){
   const {data,esc}=ctx,person=activePerson(ctx)
   const m=data.merit
@@ -233,7 +253,7 @@ function checkinHistory({data,esc}){
   return title('我的签到记录')+`<details class="mc-mark-log">
     <summary>活动 ${counts.activity} 场　训练 ${counts.training} 场</summary>
     ${records.map(r=>`<article>
-      <div class="mc-line"><b>${esc(r.title)}</b>${tag(r.valid?(r.isSample?'体验场':labels[r.kind]):'已撤销',r.valid?'joined':'ended')}</div>
+      <div class="mc-line"><b>${esc(r.title)}</b>${tag(r.valid?(r.isSample?'体验场':labels[r.kind]):r.cancelledAt?'训练已取消':'已撤销',r.valid?'joined':'ended')}</div>
       <small>${esc(r.name)} · ${esc(r.at)} · ${esc(r.source)}</small>
       ${r.place?`<small>${esc(r.place)}</small>`:''}
     </article>`).join('')||'<p>还没有签到记录。</p>'}
@@ -255,8 +275,8 @@ export function memberProfile(ctx,clubs){
       <p>正式活动签到后，在活动结束时计分，负责人可补记或撤销。候补、仅报名和体验场不计分。${m.daily?'旧版打卡积分已保留。':''}</p>
       ${m.details.map(d=>`<div><time>${esc(d.date.slice(5))}</time><span>${esc(d.title)}</span><b>+${d.points}</b></div>`).join('')}
     </details>
-  </section>`+checkinHistory(ctx)+title('我的队伍'+total(clubs.length))+
-    `<div class="mc-teams">${clubs.map(c=>`<div>${image(data,{name:c.name,clubId:c.id})}<b>${esc(c.name)}</b><small>已加入</small></div>`).join('')}</div>`
+  </section>`+profileCard(ctx)+checkinHistory(ctx)+title('我的队伍'+total(clubs.length))+
+    `<div class="mc-teams">${clubs.map(c=>clubCard(ctx,c)).join('')}</div>`
 }
 export function catalogue(ctx,filter){
   const {data,esc}=ctx,person=activePerson(ctx)
@@ -286,17 +306,17 @@ export function sampleDetail(ctx,e){
   return title('体验场报名名单')+'<section class="yl-card"><h3>'+esc(e.name)+'</h3><p class="yl-note">'+esc(clubNames(data,e)+' · '+schedule(e))+
     '</p><p class="yl-note">报名与候补体验场，不计入年度活动及预算。</p></section>'+
     '<section class="yl-card"><h3>已报名 '+count(e)+' / '+e.capacity+' 人</h3>'+
-    (e.signups.map(s=>'<div class="mc-person"><span>'+esc(s.name)+' · '+esc(s.id)+'</span><b>'+esc(s.status)+'</b></div>').join('')||'<p class="yl-note">暂无报名</p>')+'</section>'
+    (e.signups.map(s=>'<div class="mc-person"><span>'+esc(s.name)+' · '+esc(s.id)+(s.trial?' · 跨队体验':'')+'</span><b>'+esc(s.status)+'</b></div>').join('')||'<p class="yl-note">暂无报名</p>')+'</section>'
 }
 const facts=(pairs,esc)=>'<dl class="mc-facts">'+pairs.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
 const prose=(name,text,esc)=>text?'<section class="mc-prose"><h3>'+name+'</h3><p>'+esc(text)+'</p></section>':''
 function mast(ctx,e,isPast){
   const {data,esc}=ctx
-  const source=e.club_ids?'年度台账':sample(e)?'体验场 · 演示':(e.publisher||'负责人')+' 发起 · 演示'
+  const source=e.club_ids?(e.数据来源==='演示数据'?'演示数据':'年度台账'):sample(e)?'体验场 · 演示':(e.publisher||'负责人')+' 发起 · 演示'
   return `<div class="mc-banner">${image(data,e)}</div>
     <section class="mc-sheet"><div class="mc-line">${isPast?tag('活动回顾','ended'):marked(e,activePerson(ctx))}<span>${esc(source)}</span></div>
     <h2>${esc(e.name)}</h2>
-    ${facts([['参与俱乐部',clubNames(data,e)],['活动时间',e.date?schedule(e):archiveTime(e)],['活动地点',eventPlace(e)],
+    ${facts([['参与俱乐部',clubNames(data,e)],['活动时间',archiveTime(e,ctx.role==='M002')],['活动地点',eventPlace(e)],
       ['主办组织',e.organizer],['开展单位',e.implementer],['活动级别',e.level],['活动类型',e.activityType||e.activity_type],['报名截止',!isPast&&e.deadline?e.deadline.replace('T',' '):'']],esc)}
     </section>`
 }
@@ -322,13 +342,14 @@ export function memberDetail(ctx,e){
   if(e.status!=='报名中')return recap(ctx,e.id)
   const {role,esc}=ctx
   const mine=own(e,activePerson(ctx)),n=count(e),waiting=e.signups.length-n,maxed=n>=e.capacity
-  const sign=role==='M001'||role==='M003'&&sample(e)
-  const label=mine?(mine==='候补'?'退出候补':'取消报名'):maxed?'加入候补':'立即报名'
+  const sign=role==='M001'
+  const label=mine?(mine==='候补'?'退出候补':'取消报名'):maxed?'加入候补':e.outsideClub?'报名体验':'立即报名'
   const check=role==='M001'&&mine==='已报名'?`<button class="yl-btn" data-do="signActivity" data-id="${esc(e.id)}">${e.checkedIn?'已签到 · 查看记录':'活动签到'}</button>`:''
   const action=sign&&!e.checkedIn&&(mine||!closed(e))?`<button class="yl-btn ${mine?'soft':''}" data-do="${mine?'cancel':'signup'}" data-id="${esc(e.id)}">${label}</button>`:''
   const button=action||check?`<div class="yl-bar">${action}${check}</div>`:''
   return `<div class="mc-detail">${mast(ctx,e,false)}
     <section class="mc-prose"><div class="mc-line"><h3>报名情况</h3><strong>${n} / ${e.capacity} 人</strong></div>
+    ${e.outsideClub?'<p>本场开放跨俱乐部体验。想长期参加训练，可在「我的 → 我的队伍」申请加入。</p>':''}
     <progress max="${e.capacity}" value="${n}"></progress>
     <p>${mine?'我的报名 · '+mine:closed(e)?'报名已截止':maxed?'名额已满，有人取消时按候补顺序递补。':'还可报名 '+(e.capacity-n)+' 人'}${waiting?'　·　候补 '+waiting+' 人':''}</p></section>
     ${prose('活动介绍',e.purpose,esc)}

@@ -17,7 +17,7 @@ test('已结算活动关联一项荣誉和两篇报道，按来源筛选，恢�
   assert.throws(()=>record(award),{status:409})
   perform(s,{role:admin,action:'review',id,approve:true})
   perform(s,{role:leader,action:'end',id})
-  perform(s,{role:leader,action:'settle',id,actual:30_000})
+  perform(s,{role:leader,action:'settle',id,actual:30_000,coachAttended:false})
   perform(s,{role:admin,action:'audit',id,approve:true})
   const before=snapshot(s)
   assert.throws(()=>record(award,admin),{status:403})
