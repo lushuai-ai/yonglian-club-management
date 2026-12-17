@@ -269,7 +269,7 @@ function dashboard(vm) {
     </header>
     <div class="yd-board">
       <section class="yd-panel yd-metrics" aria-label="年度概览">
-        ${metric('clubs','俱乐部',count(stats.clubs),'家',stats.clubs<33?`另 ${33-stats.clubs} 家待确认`:'台账导入','#f26325')}
+        ${metric('clubs','俱乐部',count(stats.clubs),'家','查看俱乐部名册','#f26325')}
         ${metric('users','去重会员',count(stats.members),'人',stats.memberships==null?'会籍未填':`${count(stats.memberships)} 条${data.imported?'本机会籍':'演示会籍'}`,'#6765cd')}
         ${metric('calendar','年度已结束活动',count(annual.length),'场',trials?`正式活动 ${stats.events} · 体验场 ${trials}`:external?`另有授课记录 ${external} 条`:'查看活动台账','#129489')}
         ${metric('wallet','年度预算',money(stats.limit),'元',official?'结算金额未填':`已结算 ¥${money(stats.spent)}`,'#cb821a')}

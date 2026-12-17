@@ -86,7 +86,7 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
             </button>`).join('')}
             <p class="yr-empty" hidden>没有找到这家俱乐部</p>
           </div>
-          <footer>已录入 ${clubs.length} 家${clubs.length<33?`，另有 ${33-clubs.length} 家待确认`:''}。缺少训练数据时显示“未填”。</footer>
+          <footer>共 ${count(stats.clubs)} 家，名册已录入 ${clubs.length} 家。缺少训练数据时显示“未填”。</footer>
         </div>
       </section>
       <section class="yr-panel yr-members" aria-label="会员名单">

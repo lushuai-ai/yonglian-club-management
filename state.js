@@ -7,6 +7,9 @@ const {currentEvent,isPastEvent}=require('./public/leader-schedule.js')
 const {published,publicEvent,belongs,openForTrial}=require('./member-activities')
 const sum=(rows,key)=>rows.reduce((a,r)=>a+(r[key]||0),0)
 const distinct=rows=>new Set(rows.map(r=>r.person_id)).size
+// The confirmed 2026 total includes clubs whose names have not been supplied.
+// Keep member, budget and training rows tied to real directory IDs only.
+const confirmedClubCount=33
 // Unfinished settlements from the former two-step process still reserve their
 // budget. Keep the original amounts, files and log until an administrator settles.
 const orderStatus=status=>['结算待审','结算退回'].includes(status)?'待结算':status
@@ -152,7 +155,7 @@ function snapshot(s,role,requestedMember) {
     const empty={limit:null,reserved:null,spent:null,available:null}
     const totals=Object.fromEntries(Object.keys(empty).map(k=>[k,sum(clubs,k)]))
     const choir=clubs.find(c=>c.id===C)
-    return {clubs:clubs.length,members:official?null:distinct(memberships),memberships:official?null:memberships.length,
+    return {clubs:Math.max(confirmedClubCount,clubs.length),members:official?null:distinct(memberships),memberships:official?null:memberships.length,
       events:annual.length+finished.length,...(official?empty:totals),...counts(rows),
       honors:official?yearHonors.length:honors.length,publicity:official?ledgerReports:publicity.length,
       monthly:Array.from({length:12},(_,i)=>{

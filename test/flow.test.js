@@ -117,11 +117,12 @@ scenario('初始台账、去重会籍、历史参考', async ({ state }) => {
   const before = await state();
   budget(before, 0);
   fields(before.stats, {
-    clubs: 30, memberships: 250, members: 200, events: 4, sessions: 71,
+    clubs: 33, memberships: 250, members: 200, events: 4, sessions: 71,
     hours: 142, attendances: 1562, honors: 25, publicity: 50,
   });
   fields(before.stats.choir, { sessions: 19, hours: 38, attendances: 610, members: 13, events: 1 });
-  fields(before.official, { members: null, spent: null, events: 4, publicity: 50 });
+  fields(before.official, { clubs: 33, members: null, spent: null, events: 4, publicity: 50 });
+  assert.equal(before.clubs.length, 30, '未提供名称的俱乐部不虚构名册和预算');
   assert.equal(before.stats.monthly.length, 12);
   for (const key of ['sessions', 'hours', 'attendances']) {
     assert.equal(before.stats.monthly.reduce((sum, row) => sum + (row[key] ?? 0), 0), before.stats[key]);
