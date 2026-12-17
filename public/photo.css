@@ -3,7 +3,8 @@
 .vo-fab:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
 @media(min-width:720px){.vo-fab{left:auto;right:28px;bottom:28px;transform:none;min-height:64px;border-radius:32px;padding:0 28px 0 22px;font-size:19px}}
 @keyframes vo-in{from{transform:translateY(40px);opacity:0}}
-body:has(.yl-bar) .ph-fab{display:none}
+body:not(:has(.yl-leader[data-page=home])) .ph-fab{display:none}
+.yl.yl-leader[data-page=home] .yl-main{padding-bottom:150px}
 .yd-photo{background:#e2f6ee;color:#04694c}
 .ph{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:none;max-height:94dvh;overflow:auto;border:0;padding:0;box-sizing:border-box;border-radius:26px 26px 0 0;background:#fffaf3;color:#192539;font:16px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 .ph[open]{animation:vo-in .3s cubic-bezier(.2,.9,.3,1)}

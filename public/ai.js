@@ -70,8 +70,8 @@ function activityCard({intent,options}){
   if(!options?.length)return card()
   const ask=['signup','cancel'].includes(intent)
   app.dataset.view='chat'
-  card(options.map(o=>`<article><b>${esc(o.name)}</b><p>${esc(o.when)}</p><p>${esc(o.place)}${o.left?'，还剩 '+o.left+' 个名额':''}</p>
-    ${ask&&!(intent==='signup'&&o.mine)?`<button data-do="${intent}" data-id="${esc(o.id)}" data-name="${esc(o.name)}">${intent==='cancel'?'取消报名':o.left?'报名':'排候补'}</button>`:`<em>${esc(o.mine||'')}</em>`}</article>`).join(''),'activity')
+  card(options.map(o=>`<article><b>${esc(o.name)}</b><p>${esc(o.when)}</p>${o.trial?`<p>${esc(o.club)}，体验场</p>`:''}<p>${esc(o.place)}${o.left?'，还剩 '+o.left+' 个名额':''}</p>
+    ${ask&&!(intent==='signup'&&o.mine)?`<button data-do="${intent}" data-id="${esc(o.id)}" data-name="${esc(o.name)}"${o.trial?' data-trial':''}>${intent==='cancel'?'取消报名':o.left?o.trial?'报名体验':'报名':'排候补'}</button>`:`<em>${esc(o.mine||'')}</em>`}</article>`).join(''),'activity')
 }
 function cameraCard(){
   app.dataset.view='chat'
@@ -179,7 +179,7 @@ function paint(){
   const lens=snap?`<button type="button" data-do="${snap}" class="round" aria-label="${snap==='report'?'拍照报备活动':'拍照或选视频'}">${icon.camera}</button>`:''
   root.innerHTML=`<div class="app" data-view="home" data-pose="hello">
     <div class="court"></div>
-    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>AI 教练</h1>${demo?'<small>示范对话</small>':role==='M002'?`<small>今日语音 ${home.call.spent.toFixed(2)} / ${home.call.limit} 元</small>`:''}<button data-do="log" class="log-btn" aria-label="聊天记录">${icon.log}</button></header>
+    <header><button data-do="back" aria-label="返回">${icon.back}</button><h1>小教练</h1>${demo?'<small>示范对话</small>':role==='M002'?`<small>今日语音 ${home.call.spent.toFixed(2)} / ${home.call.limit} 元</small>`:''}<button data-do="log" class="log-btn" aria-label="聊天记录">${icon.log}</button></header>
     <main>
       <button class="coach" data-do="poke" aria-label="小教练"><i class="ring"></i><i class="shade"></i>${poses.map(p=>`<img src="/coach-${p}.webp" data-p="${p}" alt="" draggable="false">`).join('')}</button>
       <div class="words"><p class="you"></p><p class="say" aria-live="polite"></p></div>
@@ -237,7 +237,7 @@ async function click(b){
       return view('home')
     case 'signup':case 'cancel':{
       b.disabled=true
-      const what=b.dataset.do,{status}=await act(what,{id:b.dataset.id})
+      const what=b.dataset.do,{status}=await act(what,{id:b.dataset.id,...(what==='signup'&&'trial' in b.dataset?{trial:true}:{})})
       b.outerHTML=`<em>${what==='cancel'?'已取消':status==='候补'?'已排上候补':'报好了'}</em>`
       say(what==='cancel'?'好，帮你取消了。':status==='候补'?'排上候补了，有空位会补上。':'报好了！记得带拍子和水。',what==='cancel'?'':'happy')
       if(call&&!demo)link.text('我已经在屏幕上'+(what==='cancel'?'取消':'报名')+'了：'+b.dataset.name,true)

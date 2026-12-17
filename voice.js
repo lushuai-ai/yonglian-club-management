@@ -70,13 +70,14 @@ const wording=(e,today)=>{
 function facts(s,personId){
   const data=snapshot(s,'M001',personId)
   const now=dateCN().slice(0,16).replace(' ','T')
-  const events=[...data.events.filter(e=>e.status==='报名中'),...data.showcase]
+  // 其他俱乐部开放体验的活动也能找，报名时按体验登记。
+  const events=[...data.events.filter(e=>e.status==='报名中'),...data.showcase,...data.otherActivities.map(e=>({...e,trial:true}))]
     .map(e=>({...e,mine:e.signups.find(r=>r.id===personId)?.status||null,full:taken(e)>=e.capacity,
       open:!(e.deadline&&now>e.deadline)&&e.date+'T'+(start(e)||'23:59')>=now}))
     .sort((a,b)=>(a.date+start(a)).localeCompare(b.date+start(b)))
   return {events,clubs:data.clubs,joined:new Set(data.memberships.filter(m=>m.person_id===personId).map(m=>m.club_id))}
 }
-const option=e=>({id:e.id,name:e.name,club:e.clubName,when:null,place:e.venueName||e.location||'地点待定',left:Math.max(0,e.capacity-taken(e)),mine:e.mine})
+const option=e=>({id:e.id,name:e.name,club:e.clubName,when:null,place:e.venueName||e.location||'地点待定',left:Math.max(0,e.capacity-taken(e)),mine:e.mine,...(e.trial?{trial:true}:{})})
 const clash=(events,e)=>events.find(o=>o.id!==e.id&&o.mine==='已报名'&&o.date===e.date&&start(o)&&start(e)&&start(o)<end(e)&&start(e)<end(o))
 
 function decide(intent,list,all,today,lead=''){
@@ -92,7 +93,7 @@ function decide(intent,list,all,today,lead=''){
   if(e.mine)return {intent:'info',options,say:label+'，你'+(e.mine==='候补'?'已经在候补了。':'已经报过了。')}
   if(!e.open)return {intent:'info',options,say:label+'，报名已经截止了。'}
   const other=clash(all,e)
-  const ask=(other?'这个时间你还报了'+other.name+'。':'')+(e.full?'名额满了，要排候补吗？':'要报名吗？')
+  const ask=(other?'这个时间你还报了'+other.name+'。':'')+(e.trial?'你还没加入'+e.clubName+'，可以先体验。':'')+(e.full?'名额满了，要排候补吗？':e.trial?'要报名体验吗？':'要报名吗？')
   // 卡片上已有时间地点，屏幕只显示问句，朗读说全。
   return {intent,options,title:lead+ask,say:lead+label+'，在'+options[0].place+'。'+ask}
 }
@@ -121,7 +122,7 @@ function read(text,{events,clubs,joined},today){
   const topic=club.length||named.length
   if(topic&&!named.length){
     const outside=club.every(c=>!joined.has(c.id))
-    return reply('info',outside?'你还没加入'+club[0].name+'，只能报自己俱乐部的活动。':club[0].name+'最近没有可以报名的活动。')
+    return reply('info',outside?'你还没加入'+club[0].name+'，它现在也没有开放体验的活动。':club[0].name+'最近没有可以报名的活动。')
   }
   if(topic){
     const exact=timed(named)

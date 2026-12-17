@@ -1,5 +1,5 @@
 'use strict'
-// AI 教练：动作要点和「看动作」。要点用固定卡片，模型只负责听懂和说清楚。
+// 小教练：动作要点和「看动作」。要点用固定卡片，模型只负责听懂和说清楚。
 // 不收集会员的年龄和身体情况，不安排练习计划。
 const models=require('./model')
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status})}

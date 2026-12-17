@@ -8,7 +8,7 @@ export function createLink({act,emit}){
     const r=await act('voice.read',{text})
     if(['yes','no','none'].includes(r.intent))return ''
     if(r.options.length)emit({type:'card',card:'activity',intent:r.intent,options:r.options})
-    return r.options.length&&r.intent==='signup'?'找到了，点一下就能报名。':r.say
+    return r.options.length&&r.intent==='signup'?r.title||'找到了，点一下就能报名。':r.say
   }
   async function say(text,id){
     emit({type:'state',value:'talk'})

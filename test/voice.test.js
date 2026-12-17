@@ -43,14 +43,27 @@ test('满额提示候补，时间对不上会说明，多场让会员选',async 
   assert.match(wrong.say,/你说的时间没有这个活动/)
   assert.deepEqual(ids(wrong),['TRY-12'])
   const many=await say('22号晚上有什么活动')
-  assert.deepEqual(ids(many),['TRY-ART'])
+  assert.deepEqual(many.options.map(o=>[o.id,!!o.trial]),[['TRY-ART',false],['TRY-TABLE',true]])
   const all=await say('最近有什么活动')
   assert.equal(all.options.length,3)
   assert.equal(all.intent,'signup')
 })
-test('没加入的俱乐部、没报名的取消、听不懂的话都不给确认按钮',async t=>{
+test('其他俱乐部的开放活动能找到，说明是体验，按体验报名后可以取消',async t=>{
+  const {say,act}=setup(t)
+  const r=await say('我想打篮球')
+  assert.match(r.say,/你还没加入篮球俱乐部，可以先体验/)
+  assert.equal(r.intent,'signup')
+  assert.deepEqual(r.options.map(o=>[o.id,o.trial]),[['TRY-BASKETBALL',true]])
+  assert.throws(()=>act('signup',{id:'TRY-BASKETBALL'}),{status:403})
+  act('signup',{id:'TRY-BASKETBALL',trial:true})
+  assert.match((await say('我报了什么活动')).say,/1 场.*周末三人篮球赛/)
+  const off=await say('篮球不去了')
+  assert.deepEqual([off.intent,ids(off)[0]],['cancel','TRY-BASKETBALL'])
+  act('cancel',{id:'TRY-BASKETBALL'})
+  assert.equal((await say('取消报名')).intent,'info')
+})
+test('没报名的取消、听不懂的话都不给确认按钮',async t=>{
   const {say}=setup(t)
-  assert.match((await say('我想打篮球')).say,/还没加入篮球俱乐部/)
   assert.equal((await say('取消报名')).intent,'info')
   assert.equal((await say('帮我倒杯水')).intent,'none')
   assert.equal((await say('好的')).intent,'yes')
@@ -60,7 +73,7 @@ test('模型只能从名单里选，乱给编号或要取消没报的活动都�
   const {say}=setup(t)
   process.env.YL_MODEL_URL='http://127.0.0.1/mock';process.env.YL_MODEL_NAME='test-double'
   t.after(()=>{delete process.env.YL_MODEL_URL;delete process.env.YL_MODEL_NAME})
-  const replies=['{"intent":"signup","ids":["TRY-ART"]}','{"intent":"signup","ids":["TRY-BASKETBALL"]}','{"intent":"cancel","ids":["TRY-ART"]}','不是 JSON']
+  const replies=['{"intent":"signup","ids":["TRY-ART"]}','{"intent":"signup","ids":["TRY-NONE"]}','{"intent":"cancel","ids":["TRY-ART"]}','不是 JSON']
   t.mock.method(global,'fetch',async(_,opts)=>{
     assert.doesNotMatch(opts.body,/张三|M001|13812345678/)
     return Response.json({choices:[{message:{content:replies.shift()}}]})
