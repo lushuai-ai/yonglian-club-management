@@ -462,7 +462,7 @@ function applicationForm(){
       `<button class="yl-link" data-do="pickDate" ${d.date?'hidden':''}>选用 2026 年 12 月 24 日</button>
       <p id="yl-conflict" ${d.date===data.training.date&&!d.venueId?'':'hidden'}>演示排期冲突 · 当天 ${esc(data.training.time)} 已有合唱排练，请核对场地与时间。</p>`+
       area('purpose','活动目的',d.purpose,2,600,'用于起草活动方案')+applicationExtras(api,d,field,area)) +
-    planSection() + budgetSection() +
+    '<div class="yl-plan-side">'+planSection()+budgetSection()+'</div>'+
     bar(`<div class="yl-totals" aria-live="polite">${totalView()}</div>${button('submit',d.id?'重新提交':'提交申请')}`)
 }
 

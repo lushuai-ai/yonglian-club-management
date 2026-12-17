@@ -132,8 +132,8 @@ let current
 async function openAttendance(kind,id){
   if(role!=='M001')return
   try{
-    const form=await import('./attendance.js')
-    form.openAttendance(current,kind,id)
+    const [form,data]=await Promise.all([import('./attendance.js'),fresh()])
+    form.openAttendance({...current,data},kind,id)
   }catch(err){toast(err.message)}
 }
 document.addEventListener('click',async e=>{

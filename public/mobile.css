@@ -288,15 +288,15 @@ body.mobile #notice{top:auto;bottom:calc(90px + env(safe-area-inset-bottom));pad
   .yl-staff-top~.ye-nav{grid-column:1;gap:12px;padding:14px 0 0;align-self:end}
   .yl-staff-top~.ye-nav .yl-link{flex:1;justify-content:space-between;font-weight:600;background:white;border:1px solid var(--edge);border-radius:13px;padding:11px 16px}
   .yl-teacher-panels>div:nth-child(2)>.yl-heading:first-child{margin-top:0}
-  .yl [data-page=home] .yl-card h3{font-size:17px}
+  .yl[data-page=home]:not(.mc-member) .yl-card h3{font-size:17px}
   .yl[data-page=award] .yl-main,.yl[data-page=library] .yl-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
   .yl[data-page=award] .yl-heading,.yl[data-page=library] .yl-main>:not(.yl-card){grid-column:1/-1}
   .yl[data-page=events]:not(.mc-member) .yl-leader-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
   .yl[data-page=events] .yl-leader-records{margin:10px 0 16px}
-  .yl[data-page=form] .yl-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;align-content:start}
+  .yl[data-page=form] .yl-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;align-items:start}
   .yl[data-page=form] .yl-heading:first-child,.yl[data-page=form] .yl-reference{grid-column:1/-1}
-  .yl[data-page=form] .yl-main>.yl-card:first-of-type{grid-column:1;grid-row:span 3;align-self:start}
-  .yl[data-page=form] #yl-plan+.yl-heading{margin-top:2px}
+  .yl-plan-side{min-width:0}
+  .yl-plan-side #yl-plan+.yl-heading{margin-top:14px}
   .yl[data-page=form] .yl-bar{width:min(100% - var(--gutter)*2,var(--width) - var(--gutter)*2);border-inline:1px solid var(--edge);justify-content:space-between}
   .yl[data-page=form] .yl-bar>.yl-btn{flex:0 1 260px}
 }
@@ -305,6 +305,8 @@ body.mobile #notice{top:auto;bottom:calc(90px + env(safe-area-inset-bottom));pad
   .yl-staff-actions .yl-btn svg{width:52px;height:52px;padding:14px}
 }
 @media(min-width:720px) and (max-width:850px){
+  .yl-nav button[data-go]{font-size:14px;gap:4px;white-space:nowrap}
+  .yl-nav button[data-go] svg{width:18px;height:18px}
   .yl .yl-staff-actions .yl-btn{font-size:13px}
   .yl .yl-hero{padding-left:18px}
   .yl .yl-hero span{font-size:12px}

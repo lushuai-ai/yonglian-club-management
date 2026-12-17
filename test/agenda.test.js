@@ -36,6 +36,29 @@ test('会员活动提醒常驻，报名与候补按课表时间排列，签到�
   assert.deepEqual(reminders(ctx()),[])
 })
 
+test('签到只关联具体场次，可报名活动需先报名，满员及候补不上签到名单',async t=>{
+  const {targets}=await import('../public/attendance.js')
+  const s=openStore(':memory:')
+  t.after(()=>s.db.close())
+  const run=(action,fields={})=>perform(s,{role:'M001',action,...fields})
+  const list=()=>targets({role:'M001',data:snapshot(s,'M001')})
+  const id='TRY-TENNIS'
+  assert.ok(list().length>0)
+  assert.ok(list().every(e=>e.kind==='activity'&&e.requiresSignup&&e.id!=='TRY-DANCE'))
+  assert.throws(()=>run('attendance.sign',{kind:'activity',id}),/报名/)
+  run('signup',{id:'TRY-DANCE'})
+  assert.ok(!list().some(e=>e.id==='TRY-DANCE'))
+  run('signup',{id})
+  assert.equal(list()[0].key,'activity:'+id)
+  assert.ok(!list()[0].requiresSignup)
+  run('attendance.sign',{kind:'activity',id})
+  assert.ok(list().find(e=>e.id===id).signed)
+  perform(s,{action:'notify',role:'M002'})
+  assert.equal(list()[0].key,'training:1')
+  assert.ok(list().every(e=>['activity','training'].includes(e.kind)&&e.id&&e.place))
+  assert.deepEqual(targets({role:'M001',personId:'M026',data:snapshot(s,'M001','M026')}),[])
+})
+
 test('仅本人报名或收到通知的场次进入提醒，跨日和未定时间如实显示',async()=>{
   const {reminders}=await import('../public/member.js')
   const base={date:'2026-12-22',status:'报名中',signups:[{id:'M001',status:'已报名'}]}
