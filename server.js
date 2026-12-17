@@ -29,8 +29,8 @@ function createApp({dbPath=dbDefault}={}) {
         }
         if(url.pathname==='/api/revision')return send(200,{revision:store.revision()})
         if(url.pathname==='/api/state'){
-          const role=url.searchParams.get('role')
-          if(role!==null&&!Object.hasOwn(store.roles,role))return send(403,{error:'请选择有效的演示身份'})
+          const role=url.searchParams.get('role')??'M001'
+          if(!Object.hasOwn(store.roles,role))return send(403,{error:'请选择有效的演示身份'})
           return send(200,{...snapshot(store,role,url.searchParams.get('member')),revision:store.revision()})
         }
         const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
@@ -42,18 +42,19 @@ function createApp({dbPath=dbDefault}={}) {
           return send(200,fs.readFileSync(path.join(root,name)),types[path.extname(name)])
         }
       }
-      if(req.method==='POST' && url.pathname==='/api/act'){
+      if(req.method==='POST' && ['/api/act','/api/notice'].includes(url.pathname)){
         if(req.headers.origin && req.headers.origin!=='http://'+host)return send(403,{error:'请求来自其他站点'})
         if(!/^application\/json\b/i.test(req.headers['content-type']||''))return send(415,{error:'需要 JSON 请求'})
         let bytes=0,items=[]
         for await(const chunk of req){
           bytes+=chunk.length
-          if(bytes>3000000)return send(413,{error:'内容过长，请减小附件尺寸'})
+          if(bytes>(url.pathname==='/api/notice'?24000000:3000000))return send(413,{error:'内容过长，请减小附件尺寸'})
           items.push(chunk)
         }
         let input
         try{input=JSON.parse(Buffer.concat(items).toString())}catch{return send(400,{error:'请求格式错误'})}
         if(!input || typeof input!=='object' || !Object.hasOwn(store.roles,input.role))return send(403,{error:'请先选择演示身份'})
+        if(url.pathname==='/api/notice'&&input.action!=='notice.parse')return send(400,{error:'此处仅接收活动通知'})
         if(input.action==='reset' && input.role==='M004' && input.confirm==='RESET'){
           store.transaction(store.reset)
           return send(200,{ok:true})

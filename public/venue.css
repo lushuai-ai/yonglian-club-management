@@ -108,3 +108,82 @@ dialog.wv[open]{display:flex;flex-direction:column}
   .wv-foot [data-wv=how]{width:30%}
 }
 @media(max-width:365px){.wv-days button{font-size:11px;padding:3px}.wv-filter button{font-size:12px;padding-inline:5px}.wv-filter label{font-size:12px}.wv .wv-source{font-size:11px}}
+
+/* 负责人查看场地，申请表留在原位置。 */
+body:has(.vb-board[open]){overflow:hidden}
+dialog.wv.wv-page[open],dialog.vb-board[open]{inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;box-shadow:none}
+dialog.wv.wv-page::backdrop,dialog.vb-board::backdrop{background:#fff;backdrop-filter:none}
+.wv-page :is(header,footer,.wv-scroll){padding-inline:max(16px,calc((100% - 1000px)/2))}
+.wv-page [data-wv=close]{background:#f3f5f6;margin-right:5px;white-space:nowrap}
+.wv-page .wv-selected:not(:empty)+.wv-foot:empty{display:none}
+dialog.vb-board{padding:0;border:0;background:#faf8f5;color:#17283e;font-size:14px;line-height:1.5;overflow:hidden;font-variant-numeric:tabular-nums}
+.vb-board[open]{display:flex;flex-direction:column}
+.vb-board :is(h2,h3,p){margin:0}
+.vb-board header{background:#fff;border-bottom:1px solid #eae5de}
+.vb-board header>div,.vb-body{width:min(1500px,94%);margin:0 auto}
+.vb-board header>div,.vb-top,.vb-tools,.vb-date,.vb-count{display:flex;align-items:center;gap:16px}
+.vb-board header>div{min-height:72px}
+.vb-board h2{font-size:22px;flex:1}
+.vb-board button,.vb-date input{background:white;border:1px solid #e4ded7;color:#25364c;font:inherit;font-weight:600;border-radius:10px;min-height:39px;padding:6px 14px;cursor:pointer}
+.vb-board button:hover:not(:disabled),.vb-date [aria-pressed=true]{background:#fff1e7;color:#b7390b;border-color:#ffc7a9}
+.vb-board button:disabled{opacity:.5;cursor:default}
+.vb-body{min-height:0;display:flex;flex-direction:column;padding:24px 0}
+.vb-top,.vb-tools{justify-content:space-between;flex-wrap:wrap}
+.vb-top h3{display:flex;align-items:center;gap:10px;font-size:21px}
+.vb-top h3 span{font-size:12px;color:#b54115;background:#ffecde;padding:3px 9px;border-radius:7px}
+.vb-top p,.vb-count{color:#586478;font-size:13px}
+.vb-top p{margin-top:5px}
+.vb-board [data-vb=wechat]{color:#066a53;border-color:#c4e5da;background:#f1fcf8}
+.vb-board [data-vb=wechat]:hover{background:#e5f9f1;color:#075f4d;border-color:#9bcebc}
+.vb-tools{margin:20px 0 14px;gap:10px}
+.vb-count b{font-size:17px;color:#b24315}
+.vb-count span:first-child b{color:#007358}
+.vb-date{gap:6px}
+.vb-date input{min-width:0;max-width:160px;padding:6px 9px}
+.vb-date :is([data-vb=prev],[data-vb=next]){font-size:22px;line-height:1;padding:0;width:39px}
+.vb-notice:not(:empty){color:#ad3c13;padding-bottom:10px}
+.vb-matrix{overflow:auto;overscroll-behavior:contain;border:1px solid #e7e2dc;border-radius:15px;background:white}
+.vb-matrix table{width:100%;min-width:1010px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px}
+.vb-matrix th,.vb-matrix td{padding:10px 5px;text-align:center;overflow-wrap:anywhere;border-right:1px solid #f1eee9;border-bottom:1px solid #f1eee9}
+.vb-matrix th:last-child,.vb-matrix td:last-child{border-right:0}
+.vb-matrix tr:last-child td,.vb-matrix tbody tr:last-child th{border-bottom:0}
+.vb-matrix th{position:sticky;z-index:1;background:white;padding:12px 5px}
+.vb-matrix th:first-child{left:0;width:16%;text-align:left;padding-left:15px;font-size:14px}
+.vb-matrix thead th{top:0;background:#f6f4f1;color:#505c6d;z-index:2}
+.vb-matrix thead th:first-child{z-index:3}
+.vb-matrix td{background:#f7fcfa;color:#32715f}
+.vb-matrix td time{display:none}
+.vb-matrix td:not([data-state=free]) span{font-weight:700}
+.vb-matrix td strong,.vb-matrix td small{display:block;font-size:12px}
+.vb-matrix td strong{margin-top:3px;color:#17283e}
+.vb-matrix td small{color:#505c6d}
+.vb-matrix td[data-state=held],.vb-matrix td[data-state=booking]{color:#536077;background:#eff1f5}
+.vb-matrix td[data-state=training]{color:#5a45be;background:#f2eeff}
+.vb-matrix td[data-state=pending]{color:#916111;background:#fff7dc}
+.vb-matrix td[data-state=event]{color:#b74314;background:#ffeee5}
+@media(max-width:900px){
+  .vb-body{padding:14px 0;overflow:auto}
+  .vb-board header>div{min-height:58px;gap:10px}
+  .vb-board h2,.vb-top h3{font-size:18px}
+  .vb-top{gap:10px}
+  .vb-tools{margin:14px 0 10px}
+  .vb-date{width:100%;gap:5px}
+  .vb-date input{flex:1}
+  .vb-matrix{overflow:visible;border:none;background:none}
+  .vb-matrix table,.vb-matrix tbody{display:grid;min-width:0;gap:12px}
+  .vb-matrix thead{display:none}
+  .vb-matrix tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px;border-radius:15px;background:white;border:1px solid #e7e2dc}
+  .vb-matrix tr th:first-child{position:static;grid-column:1/-1;padding:0 0 4px;width:auto;border:none}
+  .vb-matrix tr td{font-size:12px;border:none;border-radius:8px;padding:6px 2px}
+  .vb-matrix td time{display:block;color:#505c6d;font-size:11px}
+}
+@media(max-width:510px){
+  .vb-matrix tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vb-matrix tr td{display:flex;justify-content:space-evenly;flex-wrap:wrap;align-items:center}
+  .vb-matrix td strong,.vb-matrix td small{width:100%}
+  .vb-board button{padding-inline:10px}
+  .wv-page header{padding-inline:9px;gap:4px}
+  .wv-page header p{font-size:11px}
+  .wv-page header h2{font-size:17px}
+  .wv-page header button{padding-inline:7px}
+}

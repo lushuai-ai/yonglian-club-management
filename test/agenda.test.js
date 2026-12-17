@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const {openStore}=require('../store')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
+const image=require('./fixtures/coach-photo.cjs')
 
 test('会员活动提醒常驻，报名与候补按课表时间排列，签到和取消后同步',async t=>{
   const {reminders,agenda,recentTraining}=await import('../public/member.js')
@@ -15,6 +16,7 @@ test('会员活动提醒常驻，报名与候补按课表时间排列，签到�
   run('signup','TRY-DANCE')
   run('signup','TRY-TENNIS')
   run('notify',null,'M002')
+  perform(db,{role:'M001',action:'roster.signup',kind:'training',id:1})
   const list=reminders(ctx())
   assert.deepEqual(list.map(e=>e.id),[1,'TRY-TENNIS','TRY-DANCE'])
   assert.equal(list[0].time,'10:30–12:00')
@@ -25,15 +27,46 @@ test('会员活动提醒常驻，报名与候补按课表时间排列，签到�
   assert.match(alerts,/候补中/)
   assert.doesNotMatch(alerts,/周四合唱排练/)
   const lessons=list.filter(e=>e.lesson)
-  assert.match(recentTraining(ctx(),lessons,{}),/周四合唱排练/)
-  assert.doesNotMatch(recentTraining(ctx(),lessons,{club:'C01'}),/周四合唱排练/)
+  const training=recentTraining(ctx(),lessons)
+  assert.match(training,/我的训练提醒/)
+  assert.match(training,/周四合唱排练/)
+  assert.doesNotMatch(training,/网球双打交流夜|舞蹈节奏体验课/)
   run('checkin')
   assert.equal(reminders(ctx())[0].member,true)
-  run('checkin',null,'M003')
-  run('complete',null,'M002')
+  perform(db,{role:'M002',action:'complete',coachProof:{name:'陈老师',image}})
   run('cancel','TRY-TENNIS')
   run('cancel','TRY-DANCE')
   assert.deepEqual(reminders(ctx()),[])
+})
+
+test('训练通知仅开放报名，个人提醒和签到入口跟随本人报名、取消和签到状态',async t=>{
+  const {reminders,recentTraining,greeting}=await import('../public/member.js')
+  const db=openStore(':memory:')
+  t.after(()=>db.db.close())
+  const view=()=>{
+    const ctx={role:'M001',data:snapshot(db,'M001'),esc:String}
+    const items=reminders(ctx)
+    return {card:recentTraining(ctx,items),summary:greeting(ctx,5,items)}
+  }
+  const act=(action,demoMember='M001')=>perform(db,{role:'M001',action,kind:'training',id:1,demoMember})
+  perform(db,{role:'M002',action:'notify'})
+  assert.match(view().card,/暂无已报名的训练/)
+  assert.doesNotMatch(view().card,/周四合唱排练|0 人报名|训练签到/)
+  act('roster.signup','M005')
+  assert.doesNotMatch(view().card,/周四合唱排练/)
+  act('roster.signup')
+  const {card,summary}=view()
+  assert.match(summary,/已报名 1 场/)
+  assert.match(card,/周四合唱排练/)
+  assert.match(card,/2 人报名/)
+  assert.match(card,/训练签到/)
+  assert.doesNotMatch(card,/报名训练|取消报名|data-roster-action/)
+  act('roster.cancel')
+  assert.doesNotMatch(view().card,/周四合唱排练|训练签到/)
+  act('roster.signup')
+  act('attendance.sign')
+  assert.match(view().card,/已签到/)
+  assert.doesNotMatch(view().card,/训练签到|报名训练|取消报名/)
 })
 
 test('签到只关联具体场次，可报名活动需先报名，满员及候补不上签到名单',async t=>{
@@ -54,12 +87,16 @@ test('签到只关联具体场次，可报名活动需先报名，满员及候�
   run('attendance.sign',{kind:'activity',id})
   assert.ok(list().find(e=>e.id===id).signed)
   perform(s,{action:'notify',role:'M002'})
+  assert.ok(!list().some(e=>e.kind==='training'))
+  run('roster.signup',{kind:'training',id:1})
   assert.equal(list()[0].key,'training:1')
   assert.ok(list().every(e=>['activity','training'].includes(e.kind)&&e.id&&e.place))
+  run('roster.cancel',{kind:'training',id:1})
+  assert.ok(!list().some(e=>e.kind==='training'))
   assert.deepEqual(targets({role:'M001',personId:'M026',data:snapshot(s,'M001','M026')}),[])
 })
 
-test('仅本人报名或收到通知的场次进入提醒，跨日和未定时间如实显示',async()=>{
+test('仅本人报名的场次进入提醒，跨日和未定时间如实显示',async()=>{
   const {reminders}=await import('../public/member.js')
   const base={date:'2026-12-22',status:'报名中',signups:[{id:'M001',status:'已报名'}]}
   const data={events:[
@@ -69,7 +106,8 @@ test('仅本人报名或收到通知的场次进入提醒，跨日和未定时�
     {...base,id:'other',signups:[{id:'M003',status:'已报名'}]},
     {...base,id:'ended',status:'待结算'}
   ],trainingHub:{sessions:[
-    {roster:['M001'],notified:false},{roster:['M003'],notified:true},{roster:['M001'],notified:true,completed:true}
+    {roster:['M001'],notified:false,registered:true},{roster:['M003'],notified:true,registered:true},
+    {roster:['M001'],notified:true,registered:true,completed:true},{roster:['M001'],notified:true,registered:false}
   ]}}
   const list=reminders({data,role:'M001'})
   assert.deepEqual(list.map(e=>e.id),['slot','twoDays','unknown'])
@@ -77,4 +115,27 @@ test('仅本人报名或收到通知的场次进入提醒，跨日和未定时�
   assert.equal(list[0].time,'08:00–09:30')
   assert.equal(list[1].time,'09:00–12月23日 17:00')
   assert.equal(list[2].time,'时间待定')
+})
+
+test('负责人本人签到选项按所属俱乐部与通知状态展示，不受其他会员出勤影响',async t=>{
+  const {targets}=await import('../public/attendance.js')
+  const db=openStore(':memory:')
+  t.after(()=>db.db.close())
+  const run=(role,action,payload={})=>perform(db,{role,action,...payload})
+  const list=()=>targets({role:'M002',data:snapshot(db,'M002')})
+  const {id}=run('M002','submit',{clubId:'C21',name:'合唱交流',date:'2026-12-24',lines:[{category:'保险费',amount:1000}]})
+  assert.deepEqual(list().map(e=>e.key),['activity:TRY-12'])
+  run('M004','review',{id,approve:true})
+  run('M002','notify')
+  run('M001','attendance.sign',{kind:'training',id:1})
+  run('M001','signup',{id})
+  run('M001','attendance.sign',{kind:'activity',id})
+  assert.deepEqual(list().map(e=>e.key),['training:1','activity:'+id,'activity:TRY-12'])
+  assert.ok(list().every(e=>!e.signed&&!e.requiresSignup))
+  run('M002','attendance.sign',{kind:'training',id:1})
+  run('M002','attendance.sign',{kind:'activity',id})
+  assert.deepEqual(list().map(e=>e.record?.person),['M002','M002',undefined])
+  run('M002','training.complete',{sessionId:1,coachProof:{name:'陈老师',image}})
+  run('M002','end',{id})
+  assert.deepEqual(list().map(e=>e.key),['activity:TRY-12'])
 })

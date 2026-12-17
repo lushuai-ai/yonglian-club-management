@@ -1,4 +1,5 @@
 'use strict'
+const {C}=require('./store')
 
 // 所有时段均为本地演示排期。活动与训练以原单为准，不另建预约。
 const slots=['08:00–09:30','09:30–10:30','10:30–12:00','13:00–14:30',
@@ -17,6 +18,11 @@ function init(s) {
       post INTEGER NOT NULL REFERENCES leisure_posts(id) ON DELETE CASCADE,
       author TEXT NOT NULL, PRIMARY KEY(post,author)
     );
+    CREATE TABLE IF NOT EXISTS leisure_views (
+      post INTEGER NOT NULL REFERENCES leisure_posts(id) ON DELETE CASCADE,
+      viewer TEXT NOT NULL, lastDay TEXT NOT NULL, total INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY(post,viewer)
+    );
     CREATE TABLE IF NOT EXISTS leisure_comments (
       id INTEGER PRIMARY KEY, post INTEGER NOT NULL REFERENCES leisure_posts(id) ON DELETE CASCADE,
       author TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL
@@ -28,7 +34,8 @@ function init(s) {
     CREATE UNIQUE INDEX IF NOT EXISTS leisure_time ON leisure_reservations(venueId,date,slot)
       WHERE cancelledAt IS NULL;
   `)
-  samples(s)
+  // AUTOINCREMENT 的序列在清空动态后仍保留。只在首次建库时写入示例，避免重启恢复已删除的内容。
+  if (!s.one("SELECT 1 FROM sqlite_sequence WHERE name='leisure_posts'")) samples(s)
 }
 function samples(s) {
   s.db.exec(`INSERT OR IGNORE INTO leisure_posts(id,author,at,clubId,text,sample) VALUES
@@ -52,15 +59,16 @@ function schedule(s,reservations) {
   }))
   for (const o of s.orders()) {
     if (o.venueId && ['待审批','报名中'].includes(o.status)) {
-      rows.push({venueId:o.venueId,date:o.date,slot:o.slot,name:o.name,kind:'event',id:o.id})
+      rows.push({venueId:o.venueId,date:o.date,slot:o.slot,name:o.name,kind:'event',id:o.id,clubId:o.clubId,status:o.status})
     }
   }
+  function addTraining({id,clubId,venueId,date,slot,title,completed}) {
+    rows.push({venueId,date,slot,name:title,kind:'training',id,clubId,status:completed?'已完成':'已排期'})
+  }
   const t=s.training()
-  rows.push({venueId:venues(s)[0].id,date:t.date,slot:t.time,name:t.title,kind:'training',id:1})
+  if(!t.cancelledAt)addTraining({...t,id:1,clubId:C,venueId:venues(s)[0].id,slot:t.time})
   if (s.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='training_sessions'")) {
-    for (const r of s.all('SELECT id,venueId,date,slot,title AS name FROM training_sessions WHERE id>1')) {
-      rows.push({...r,kind:'training'})
-    }
+    for (const r of s.all('SELECT id,clubId,venueId,date,slot,title,completed FROM training_sessions WHERE id>1 AND cancelledAt IS NULL')) addTraining(r)
   }
   return rows
 }
@@ -78,13 +86,6 @@ function assertAvailable(s,{venueId,date,slot}) {
   const busy=schedule(s,reservations(s)).find(r=>r.venueId===venueId && r.date===date && r.slot===slot)
   if (busy) check(false,'排期冲突，'+venue.name+' '+date+' '+slot+' 已有'+busy.name+'。请选择其他时段。',409)
   return venue
-}
-
-function reserveEvent(s,input,order) {
-  const {venueId,slot}=input
-  if (!venueId && !slot) return
-  const venue=assertAvailable(s,{venueId,slot,date:order.date})
-  Object.assign(order,{venueId,venueName:venue.name,slot})
 }
 
 function booking(s,input,now) {
@@ -111,8 +112,9 @@ function booking(s,input,now) {
 
 function feed(s) {
   const posts=s.all(`SELECT id,author,at,clubId,text,image IS NOT NULL AS hasImage,sample
-    FROM leisure_posts ORDER BY id DESC`).map(p=>({...p,likedBy:[],comments:[]}))
+    FROM leisure_posts ORDER BY id DESC`).map(p=>({...p,views:0,likedBy:[],comments:[]}))
   const byId=new Map(posts.map(p=>[p.id,p]))
+  for (const row of s.all('SELECT post,SUM(total) AS views FROM leisure_views GROUP BY post')) byId.get(row.post).views=row.views
   for (const row of s.all('SELECT post,author FROM leisure_likes')) byId.get(row.post).likedBy.push(row.author)
   for (const row of s.all('SELECT * FROM leisure_comments ORDER BY id')) byId.get(row.post).comments.push(row)
   return posts
@@ -150,7 +152,29 @@ function act(s,input,personId=input.role) {
   const {action,role,id,clubId}=input
   const now=require('./store').dateCN()
   if (['leisure.book','leisure.hold','leisure.cancel'].includes(action)) return booking(s,input,now)
-  check(['M001','M002','M003','M004'].includes(role),'请先选择演示身份',403)
+  check(['M001','M002','M004'].includes(role),'请先选择演示身份',403)
+  if (action==='leisure.deletePost') {
+    check(role==='M004','仅后台管理员可删除文体圈动态',403)
+    check(input.confirm===true,'请确认删除动态')
+    check(Number.isSafeInteger(id) && id>0,'请检查动态编号')
+    // 图片与动态同一行，浏览、点赞和评论通过外键在本次事务中级联删除。
+    check(s.run('DELETE FROM leisure_posts WHERE id=?',id).changes===1,'动态不存在，请刷新',404)
+    return {id,status:'已删除'}
+  }
+  if (action==='leisure.view') {
+    check(role!=='M004','后台查看不计入浏览',403)
+    const {ids}=input
+    check(Array.isArray(ids)&&ids.length>0&&ids.length<=50&&ids.every(n=>Number.isSafeInteger(n)&&n>0),'请检查动态编号')
+    // 同一人同一篇每天最多一次。只存最近日期和累计值，忽略自己及已删除的帖子。
+    const day=now.slice(0,10)
+    const record=s.db.prepare(`INSERT INTO leisure_views(post,viewer,lastDay)
+      SELECT id,?,? FROM leisure_posts WHERE id=? AND author<>?
+      ON CONFLICT(post,viewer) DO UPDATE SET total=total+1,lastDay=excluded.lastDay
+      WHERE leisure_views.lastDay<excluded.lastDay`)
+    let recorded=0
+    for (const post of new Set(ids)) recorded+=record.run(personId,day,post,personId).changes
+    return {recorded}
+  }
   const text=typeof input.text==='string'?input.text.trim():''
   if (action==='leisure.post') {
     check(s.seed.club.some(c=>c.id===clubId && c.active),'请选择俱乐部标签')
@@ -177,4 +201,4 @@ function act(s,input,personId=input.role) {
   s.run('INSERT INTO leisure_comments(post,author,at,text) VALUES(?,?,?,?)',id,personId,now,text)
   return {id}
 }
-module.exports={init,reset,info,act,reserveEvent,assertAvailable,venues,slots}
+module.exports={init,reset,info,act,assertAvailable,venues,slots}

@@ -56,6 +56,8 @@ async function configure(s,input){
     configs[type]={url:endpoint(url),name:name.trim(),key:key.trim()}
   }
   connections.set(s,configs)
+  // A member may already have the AI coach open when the administrator connects a provider.
+  if(type==='text')s.markChanged?.()
   return info(s)
 }
 async function artwork(s,theme){

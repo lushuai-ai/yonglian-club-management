@@ -53,6 +53,7 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
       <label for="yr-club">选择俱乐部</label>
       <div class="yr-select"><select name="rosterClub" id="yr-club"><option value="">全部俱乐部（${clubs.length} 家）</option>${options.join('')}</select>${icon('down',18)}</div>
       <button type="button" class="yr-reset" data-pick-club="" hidden>查看全部</button>
+      <button type="button" class="yr-edit-profile" data-module="clubProfile">编辑俱乐部资料</button>
       <span>${official?'仅统计年度台账，未收录正式会员名单。':`按人员编号去重，同一会员只显示一行。<b>本机导入 ${count(data.imported)} 条会籍</b>`}</span>
     </div>
     <section class="yr-metrics" aria-label="年度概览"></section>
@@ -116,6 +117,7 @@ export function renderRoster(root,vm,state,{icon,segments,count,back,switchSourc
     state.club=c?.id||''
     $('[name=rosterClub]').value=state.club
     $('.yr-reset').hidden=!c
+    $('.yr-edit-profile').dataset.id=state.club
     for(const b of clubButtons){
       const selected=b.dataset.pickClub===state.club
       b.setAttribute('aria-pressed',selected)

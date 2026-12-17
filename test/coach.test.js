@@ -17,7 +17,7 @@ test('旧的个人情况表会被清掉，只有会员和负责人能用',async 
   assert.equal(s.one("SELECT count(*) n FROM sqlite_master WHERE name='coach_profile'").n,0)
   for(const role of ['M001','M002'])assert.equal((await perform(s,{role,action:'coach.home'})).call.on,false)
   for(const role of ['M003','M004'])await assert.rejects(async()=>perform(s,{role,action:'coach.home'}),{status:403})
-  for(const action of ['coach.save','coach.forget'])await assert.rejects(async()=>perform(s,{role:'M001',action}),/未知/)
+  for(const action of ['coach.save','coach.forget'])await assert.rejects(async()=>perform(s,{role:'M001',action}),{status:403})
   assert.match(coach.persona(),/不安排练习计划.*不要给数字/)
 })
 test('看动作：四项固定，看不清就不给结论',async t=>{

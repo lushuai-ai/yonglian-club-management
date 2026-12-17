@@ -1,7 +1,7 @@
 const root=document.querySelector('#app')
 const dialog=document.querySelector('#switcher'), notice=document.querySelector('#notice')
 const params=new URLSearchParams(location.search)
-const role=params.get('role')?.match(/^M00[1-4]$/)?.[0]||'M001'
+const role=params.get('role')?.match(/^M00[124]$/)?.[0]||'M001'
 const demoMember=role==='M001'?params.get('member')||undefined:undefined
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 const money=x=>x==null?'未填':(x/100).toLocaleString('zh-CN',{maximumFractionDigits:2})
@@ -22,13 +22,14 @@ async function request(url,options){
 // Let other windows in the same browser see changes without discarding edits.
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('yl-demo'):null
 async function act(action,payload={}){
-  const result=await request('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action,role,demoMember})})
-  if(!/^(local\.|model\.|voice\.|coach\.)/.test(action)&&!['photo.read','summary','plan','viewCertificate','leisure.image','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
+  const result=await request(action==='notice.parse'?'/api/notice':'/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action,role,demoMember})})
+  if(['notice.parse','roster.view'].includes(action))return result
+  if(!/^(local\.|model\.|voice\.|photo\.read|coach\.(home|swing))/.test(action)&&!['summary','plan','viewCertificate','coachProof.view','coach.ask','leisure.image','leisure.view','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
   return result
 }
 let pending=false
 function reconcile(){
-  if(!pending || !roles || document.querySelector('dialog[open],details[open]:not(.mc-roster,.mc-point-log,.mc-mark-log),.yl-main textarea,.yl-main input[name="date"],.yl-main input:focus,.yl-main select:focus,.yr-board input:focus,.yr-board select:focus'))return
+  if(!pending || !roles || document.querySelector('dialog[open],details[open]:not(.mc-roster,.mc-point-log,.mc-mark-log),.yl-main textarea:not(.ac-form textarea,.cj-review textarea),.yl-main input[name="date"],.yl-main input:focus,.yl-main select:focus,:is(.yr-board,.ca-board) :is(input,select):focus'))return
   pending=false
   refresh().catch(e=>toast(e.message))
 }
@@ -42,7 +43,13 @@ async function checkForUpdates(){
   checking=true
   try{
     const {revision:latest}=await request('/api/revision')
-    if(current.data.revision!==latest)pending=true
+    if(current.data.revision!==latest){
+      pending=true
+      document.dispatchEvent(new CustomEvent('yl-revision',{detail:latest}))
+      for(const form of document.querySelectorAll('[data-booking]')){
+        form.dispatchEvent(new CustomEvent('booking-revision',{detail:latest}))
+      }
+    }
     reconcile()
   }catch{
     // Keep the existing screen visible during a service restart.
@@ -61,7 +68,7 @@ function choose(){
     const person=active?current.personId:id
     return `<button class="sw-choice" data-user="${id}" aria-current="${active}"><span class="face">${esc(name[0])}</span><strong>${esc(r.label)}<small>${esc(name)} · ${esc(person)}</small></strong>${active?'当前':'→'}</button>`
   })
-  dialog.innerHTML=closeButton+`<h2>切换演示身份</h2><p>本机演示 · 四个角色共用一份数据</p>`+
+  dialog.innerHTML=closeButton+`<h2>切换演示身份</h2><p>本机演示 · 会员、负责人和管理员共用一份数据</p>`+
     choices.join('')+
     `<button data-choose-member class="sw-local">按俱乐部切换会员　→</button>
     <button data-module="identity" class="sw-local">登录联调与站内消息</button><div class="sw-footer"><button data-reload>刷新数据</button>${role==='M004'?'<button class="sw-danger" data-reset>恢复初始样本</button>':''}</div>`
@@ -110,7 +117,7 @@ dialog.addEventListener('click',async e=>{
   if(b.user)location.assign('/?role='+b.user)
   if('reload' in b)location.reload()
   if('dismiss' in b)dialog.close()
-  if('reset' in b)dialog.innerHTML='<h2>恢复初始样本？</h2><p>这会清空本机演示中新增的业务记录，包括试导入会籍、合同、场地预约、动态、训练、月结、证书和图片。原始台账保持不变。其他窗口请刷新。</p><div class="sw-footer"><button data-dismiss>取消</button><button class="sw-danger" data-confirm>确认恢复</button></div>'
+  if('reset' in b)dialog.innerHTML='<h2>恢复初始样本？</h2><p>这会清空本机演示中新增的业务记录，包括 AI 教练个人资料、俱乐部资料修改、入会申请、试导入会籍、合同、场地预约、动态、训练、月结、证书和图片。原始台账保持不变。其他窗口请刷新。</p><div class="sw-footer"><button data-dismiss>取消</button><button class="sw-danger" data-confirm>确认恢复</button></div>'
   if('confirm' in b){
     try{button.disabled=true;await act('reset',{confirm:'RESET'});location.reload()}
     catch(err){dialog.close();toast(err.message)}
@@ -129,8 +136,13 @@ const fresh=async()=>{
   }
 }
 let current
+async function editClubProfile(clubId){
+  if(role!=='M002'&&role!=='M004')return toast('仅俱乐部负责人和后台管理员可修改资料')
+  const [editor,data]=await Promise.all([import('./club-profile-editor.js'),fresh()])
+  return editor.openClubProfile({...current,data},clubId)
+}
 async function openAttendance(kind,id){
-  if(role!=='M001')return
+  if(!['M001','M002'].includes(role))return
   try{
     const [form,data]=await Promise.all([import('./attendance.js'),fresh()])
     form.openAttendance({...current,data},kind,id)
@@ -140,15 +152,17 @@ document.addEventListener('click',async e=>{
   const btn=e.target.closest('[data-module]')
   if(!btn||!current||btn.disabled)return
   e.preventDefault()
-  const section=btn.dataset.module
+  const section=role==='M002'&&btn.dataset.module==='localVenues'?'venues':btn.dataset.module
   if(venueModule(section)&&!venueAccess)return toast('场地预约仅对俱乐部负责人开放')
   const ctx={...current,official:!!document.querySelector('[data-source=official][aria-pressed=true]')}
   btn.disabled=true
   try{
-    if(['coaches','sessions','trainingApply','trainingReview'].includes(section))await (await import('./training.js')).openTraining(ctx,section)
+    if(['coaches','sessions','trainingApply','trainingReview'].includes(section))await (await import('./training.js')).openTraining(ctx,section,Number(btn.dataset.session))
+    else if(section==='clubJoin'&&role==='M001')await (await import('./club-join.js')).openClubJoin(ctx)
+    else if(section==='clubProfile')await editClubProfile(btn.dataset.id)
     else if(section==='attendanceLog'&&['M002','M004'].includes(role))await (await import('./attendance-log.js')).openAttendanceLog(ctx)
     else if(section==='excellence'&&role==='M004')await (await import('./excellence.js')).openExcellence(ctx)
-    else if(section==='venues')await (await import('./venue.js')).openVenue(ctx, btn.closest('[data-extra]')?.parentElement?.querySelector('[name=date]')?.value)
+    else if(section==='venues')await (await import('./venue.js')).openVenue(ctx)
     else if(['localVenues','feed'].includes(section))await (await import('./leisure.js')).openLeisure(ctx,section)
     else await (await import('./tools.js')).openTool(ctx,section,btn.dataset.id)
   }catch(err){toast(err.message)}
@@ -179,14 +193,17 @@ if(role==='M004')window.addEventListener('popstate',()=>{
   refresh().catch(e=>toast(e.message))
 })
 refresh().then(()=>{
-  const panel=new URLSearchParams(location.search).get('panel')
+  const requested=params.get('panel')
+  const panel=role==='M002'&&requested==='localVenues'?'venues':requested
   if(role==='M001'&&panel==='agenda')root.querySelector('[data-do=agenda]')?.click()
   if(role==='M001'&&panel==='training')root.querySelector('[data-do=recentTraining]')?.click()
-  if(role==='M001'&&panel==='attendance')return openAttendance()
+  if(panel==='attendance')return openAttendance()
   if(role==='M002'&&panel==='activityApply')root.querySelector('[data-do=create]')?.click()
+  if(panel==='clubJoin'&&role==='M001')root.querySelector('[data-module=clubJoin]')?.click()
+  if(panel==='clubProfile')return editClubProfile(params.get('club')||current.data.managedClubId).catch(err=>toast(err.message))
   if(venueModule(panel)&&!venueAccess)return toast('场地预约仅对俱乐部负责人开放')
   if(panel==='localVenues')return import('./leisure.js').then(m=>m.openLeisure(current,panel))
-  const modules=role==='M004'?['sessions','trainingReview','attendanceLog','coaches','contracts','model','venues','excellence']:['sessions',...(role==='M002'?['trainingApply','attendanceLog','venues']:[]),...(role==='M001'?[]:['feed'])]
+  const modules=role==='M004'?['sessions','trainingReview','attendanceLog','coaches','contracts','model','venues','excellence']:['sessions',...(role==='M002'?['trainingApply','attendanceLog','venues']:[])]
   if(modules.includes(panel))root.querySelector('[data-module="'+panel+'"]')?.click()
   if(role==='M004'&&panel==='wallet')root.querySelector('[data-open=wallet]')?.click()
 }).catch(e=>{

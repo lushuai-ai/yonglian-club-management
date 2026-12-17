@@ -40,7 +40,7 @@ export function openAttendanceLog(ctx){
   dialog.className='mc-attendance-log'
   dialog.setAttribute('aria-labelledby','al-title')
   const option=(value,text)=>`<option value="${esc(value)}">${esc(text)}</option>`
-  const tabs=[['details','签到明细'],['members','按会员汇总']]
+  const tabs=[['details','签到明细'],['members','按人员汇总']]
   dialog.innerHTML=`<header>
       <button data-log-back>${icon('back')}返回</button>
       <h2 id="al-title" tabindex="-1" autofocus>签到统计</h2>
@@ -53,7 +53,7 @@ export function openAttendanceLog(ctx){
       <div class="al-panel al-filters">
         <label>俱乐部<select name="logClub"></select></label>
         <label>所属活动或训练<select name="logTarget"></select></label>
-        <label>会员<span class="al-search">${icon('search',16)}<input name="logSearch" type="search" placeholder="搜索姓名或人员编号" autocomplete="off"></span></label>
+        <label>签到人<span class="al-search">${icon('search',16)}<input name="logSearch" type="search" placeholder="搜索姓名或人员编号" autocomplete="off"></span></label>
         <button data-log-reset>清空筛选</button>
       </div>
       <p role="alert" hidden></p>
@@ -79,7 +79,7 @@ export function openAttendanceLog(ctx){
   const chip=q('[data-log-clear-person]'),refresh=q('[data-log-refresh]')
   let view='details',person='',rows=[],clubs,options
   const clubName=id=>clubs.get(id)||id||'—'
-  const personCell=p=>`<strong>${esc(p.name)}</strong><small>${esc(p.person)}</small>`
+  const personCell=p=>`<strong>${esc(p.name)}</strong><small>${esc(p.person)}${p.person==='M002'?' · 负责人':''}</small>`
   function updateOptions(){
     const current=target.value
     const groups=['activity','training'].map(kind=>{
@@ -94,8 +94,9 @@ export function openAttendanceLog(ctx){
   function load(data){
     const selectedClub=club.value
     rows=data.attendance.records
-    clubs=new Map(data.clubs.map(c=>[c.id,c.name]))
-    club.innerHTML=option('','全部俱乐部')+data.clubs.map(c=>option(c.id,`${c.id}　${c.name}`)).join('')
+    const teams=data.clubs.filter(c=>!data.managedClubId||c.id===data.managedClubId)
+    clubs=new Map(teams.map(c=>[c.id,c.name]))
+    club.innerHTML=(data.managedClubId?'':option('','全部俱乐部'))+teams.map(c=>option(c.id,`${c.id}　${c.name}`)).join('')
     if(clubs.has(selectedClub))club.value=selectedClub
     options=new Map()
     // Include published sessions with no sign-ins so a leader can check an empty roll.
@@ -106,7 +107,7 @@ export function openAttendanceLog(ctx){
       }
     }
     for(const t of data.trainingHub.sessions){
-      if(t.notified)options.set('training:'+t.id,{kind:'training',id:t.id,clubId:t.clubId,title:t.title,date:t.date,time:t.slot})
+      if(t.notified||t.completed)options.set('training:'+t.id,{kind:'training',id:t.id,clubId:t.clubId,title:t.title,date:t.date,time:t.slot})
     }
     for(const r of rows)if(r.kind!=='daily'&&!options.has(targetKey(r)))options.set(targetKey(r),r)
     updateOptions()
@@ -120,16 +121,16 @@ export function openAttendanceLog(ctx){
     }</tbody></table>`
   }
   function details(list){
-    return table(['会员','所属俱乐部','活动或训练','签到时间（北京）','场次地点','定位来源','状态'],list.map(r=>[
+    return table(['签到人','所属俱乐部','活动或训练','签到时间（北京）','场次地点','定位来源','状态'],list.map(r=>[
       personCell(r),esc(clubName(r.clubId)),
       r.kind==='daily'?'<span class="al-badge al-daily">历史打卡</span>':
         `<strong>${esc(r.title)}</strong><small><span class="al-badge al-${r.kind}">${r.isSample?'活动 · 体验场':labels[r.kind]}</span> ${esc(r.date)} ${esc(options.get(targetKey(r))?.time)}</small>`,
       esc(r.at||'未记录'),esc(r.place||'—'),esc(r.source),
-      `<span class="al-badge ${r.valid?'al-training':'al-revoked'}">${r.valid?'有效':'已撤销'}</span>`
+      `<span class="al-badge ${r.valid?'al-training':'al-revoked'}">${r.valid?'有效':r.cancelledAt?'训练已取消':'已撤销'}</span>`
     ]))
   }
   function members(list){
-    return table(['会员','参与俱乐部','活动次数','训练次数','历史打卡','操作'],list.map(p=>[
+    return table(['签到人','参与俱乐部','活动次数','训练次数','历史打卡','操作'],list.map(p=>[
       personCell(p),esc([...p.clubs].map(clubName).join('、')||'—'),
       `<b>${p.activity}</b>${p.samples?`<small>含体验场 ${p.samples} 次</small>`:''}`,
       `<b>${p.training}</b>`,`<b>${p.daily}</b>`,
@@ -142,9 +143,9 @@ export function openAttendanceLog(ctx){
       (!target.value||r.kind===target.value||targetKey(r)===target.value)&&
       (!person||person===r.person)&&`${r.person} ${r.name}`.toLowerCase().includes(query))
     const all=summarize(list)
-    q('.al-metrics').innerHTML=metric('people','签到会员',all.people.length,'人','跨会按编号去重')+
+    q('.al-metrics').innerHTML=metric('people','签到人数',all.people.length,'人','跨会按编号去重')+
       metric('activity','活动签到',all.activity,'人次',`含体验场 ${count(all.samples)} 人次`)+
-      metric('training','训练签到',all.training,'人次','仅统计会员签到')+
+      metric('training','训练签到',all.training,'人次','含负责人本人签到')+
       metric('daily','历史打卡',all.daily,'人次','仅保留旧版记录')
     const detail=view==='details'
     chip.hidden=!person
@@ -153,16 +154,17 @@ export function openAttendanceLog(ctx){
       button.setAttribute('aria-pressed',view===button.dataset.logView)
     }
     const n=detail?list.length:all.people.length
-    q('[role=status]').textContent=`共 ${count(n)} ${detail?'条记录':'位会员'}`
+    q('[role=status]').textContent=`共 ${count(n)} ${detail?'条记录':'人'}`
     q('.al-table').innerHTML=n?(detail?details(list):members(all.people)):
-      `<div class="al-empty">${icon('activity',30)}<h3>${rows.length?'当前筛选下暂无'+(detail?'签到记录':'有效签到'):'暂无签到记录'}</h3><p>${rows.length?'调整筛选条件后重试。':'会员完成首次签到后，可在这里查看出勤。'}</p></div>`
+      `<div class="al-empty">${icon('activity',30)}<h3>${rows.length?'当前筛选下暂无'+(detail?'签到记录':'有效签到'):'暂无签到记录'}</h3><p>${rows.length?'调整筛选条件后重试。':'会员或负责人首次签到后，可在这里查看出勤。'}</p></div>`
     q('.al-table').scrollTop=0
     q('.al-note').textContent='每人每场计一次，体验场单独标记，已撤销记录不计入统计。地图定位仅展示来源，场次地点为计划地点。'
   }
   club.onchange=()=>{person='';updateOptions();render()}
   target.onchange=search.oninput=chip.onclick=()=>{person='';render()}
   q('[data-log-reset]').onclick=()=>{
-    person=club.value=target.value=search.value=''
+    person=target.value=search.value=''
+    club.selectedIndex=0
     updateOptions()
     render()
   }

@@ -18,7 +18,7 @@ function form(r={}){
       <button type="button" data-step="1" aria-label="加一人">＋</button>
     </div>
     ${r.tools?.length?`<p class="ph-tools">看到了 ${r.tools.map(x=>'<i>'+esc(x)+'</i>').join('')}</p>`:''}
-    <label><span>俱乐部</span><select name="clubId" required><option value="">请选择</option>${data.clubs.map(c=>`<option value="${esc(c.id)}" ${c.id===r.clubId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label><span>俱乐部</span><select name="clubId" required><option value="">请选择</option>${data.clubs.filter(c=>c.id===data.managedClubId).map(c=>`<option value="${esc(c.id)}" selected>${esc(c.name)}</option>`).join('')}</select></label>
     ${field('name','活动名称',r.name,'maxlength="100" required')}
     <div class="ph-pair">${field('date','哪天办的',date,`type="date" required min="2026-01-01" max="${today()}"`)}${field('location','地点',r.place,'maxlength="160"')}</div>
     <label><span>记一句</span><textarea name="recap" rows="2" maxlength="1000">${esc(r.recap||'')}</textarea></label>

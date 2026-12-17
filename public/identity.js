@@ -8,10 +8,8 @@ export async function identity(ctx,{content,d,say}){
   if(session)try{logged=await act('local.status',{session})}catch{sessionStorage.removeItem(storage)}
   const notices=[]
   for(const t of data.trainingHub.sessions){
-    if(!t.notified||!['M001','M003'].includes(role))continue
-    if(role==='M003'&&t.coachId!=='M003')continue
-    if(role==='M001'&&!t.roster.includes(personId))continue
-    const signed=t.signs.some(r=>r.person===personId&&r.type===(role==='M003'?'teacher':'member'))
+    if(!t.notified||role!=='M001'||!t.roster.includes(personId))continue
+    const signed=t.signs.some(r=>r.person===personId&&r.type==='member')
     notices.push(t.date+' · '+t.title+' · '+t.time+' · '+(t.completed?'已完成':signed?'已签到':'已通知'))
   }
   const events=role==='M001'?[...data.events,...(data.showcase||[])]:data.events

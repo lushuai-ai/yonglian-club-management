@@ -5,6 +5,7 @@ const {openStore}=require('../store')
 const attendance=require('../attendance')
 const training=require('../training')
 const {perform}=require('../actions')
+const image=require('./fixtures/coach-photo.cjs')
 
 const role='M001',other='M005',outside='M006'
 const location={latitude:31.2,longitude:120.123,accuracy:7}
@@ -60,8 +61,8 @@ test('首场和新排课按各会员出勤，重建旧库索引不重复也不�
   assert.equal(sign(role,'training',1).duplicate,false)
   assert.equal(s.training().member,true)
   training.init(s)
-  training.act(s,{role:'M003',action:'checkin'},other)
-  training.act(s,{role:'M002',action:'complete'})
+  assert.throws(()=>training.act(s,{role:'M003',action:'checkin'},other),{status:403})
+  training.act(s,{role:'M002',action:'complete',coachProof:{name:'陈老师',image}})
   const [row]=training.info(s).rows
   assert.equal(row.attendances,2)
   assert.deepEqual(row.memberIds,[role,other])

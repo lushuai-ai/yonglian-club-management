@@ -16,11 +16,12 @@ const icon=(key,size=17)=>`<svg width="${size}" height="${size}" viewBox="0 0 24
 export function targets(ctx){
   const {data}=ctx
   const person=activePerson(ctx)
-  const ready=reminders(ctx).filter(e=>!e.wait)
-  return [...ready,...availableActivities(ctx)].map(e=>{
+  const leading=ctx.role==='M002'
+  const rows=leading?reminders(ctx):[...reminders(ctx).filter(e=>!e.wait),...availableActivities(ctx)]
+  return rows.map(e=>{
     const kind=e.lesson?'training':'activity'
     const record=data.attendance?.records.find(r=>r.kind===kind&&r.id===e.id&&r.valid&&r.person===person)
-    return {...e,kind,key:`${kind}:${e.id}`,record,signed:!!(record||(e.lesson?e.member:e.checkedIn)),
+    return {...e,kind,key:`${kind}:${e.id}`,record,leading,signed:!!(record||!leading&&(e.lesson?e.member:e.checkedIn)),
       club:data.clubs.find(c=>c.id===e.clubId)?.name}
   })
 }
@@ -28,8 +29,8 @@ export function targets(ctx){
 function choices(rows,esc){
   if(!rows.length)return '<option value="">暂无可签到的活动或训练</option>'
   const groups=[
-    ['已报名活动',r=>r.kind==='activity'&&!r.requiresSignup&&!r.signed],
-    ['已发布训练',r=>r.kind==='training'&&!r.signed],
+    [rows[0].leading?'本俱乐部活动':'已报名活动',r=>r.kind==='activity'&&!r.requiresSignup&&!r.signed],
+    [rows[0].leading?'已发布训练':'已报名训练',r=>r.kind==='training'&&!r.signed],
     ['可报名活动',r=>r.requiresSignup],
     ['已签到',r=>r.signed]
   ]
@@ -41,25 +42,26 @@ function choices(rows,esc){
 }
 
 export function openAttendance(ctx,kind,id){
-  if(ctx.role!=='M001')return ctx.toast('请使用会员身份签到')
+  const leading=ctx.role==='M002'
+  if(!leading&&ctx.role!=='M001')return ctx.toast('请使用会员或负责人身份签到')
   if(document.querySelector('.mc-attendance[open]'))return
   const {esc}=ctx
-  const rows=targets(ctx)
+  let rows=targets(ctx)
   const initial=kind?rows.find(r=>r.kind===kind&&String(r.id)===String(id)):
     rows.find(r=>!r.signed&&!r.requiresSignup)||rows.find(r=>r.signed)||rows[0]
-  if(kind&&!initial)return ctx.toast('当前场次不可签到，请刷新后核对报名或训练通知')
+  if(kind&&!initial)return ctx.toast('当前场次不可签到，请刷新后核对报名或场次状态')
   const name=personName(ctx)
   const dialog=document.createElement('dialog')
   dialog.className='mc-attendance'
   dialog.setAttribute('aria-labelledby','ma-title')
   dialog.innerHTML=`<form>
     <header>
-      <span class="ma-mark">${icon('sign',21)}</span><h2 id="ma-title">会员签到</h2>
+      <span class="ma-mark">${icon('sign',21)}</span><h2 id="ma-title">${leading?'负责人签到':'会员签到'}</h2>
       <button type="button" data-attendance-close aria-label="关闭签到">${icon('close',20)}</button>
     </header>
     <div class="ma-body">
       <div class="ma-identity">
-        <label>会员姓名<input name="attendancePerson" value="${esc(name)}" readonly></label>
+        <label>${leading?'负责人':'会员'}姓名<input name="attendancePerson" value="${esc(name)}" readonly></label>
         <label>签到时间（北京时间）<input name="attendanceTime" readonly></label>
       </div>
       <label class="ma-select">所属活动或训练
@@ -119,7 +121,7 @@ export function openAttendance(ctx,kind,id){
     const e=selected
     tick()
     q('.ma-event').innerHTML=`
-      <div class="ma-line"><span class="ma-badge">${labels[e.kind]}${e.isSample?' · 体验场':''} · ${e.signed?'已签到':e.requiresSignup?'待报名':e.lesson?'待签到':'已报名'}</span>
+      <div class="ma-line"><span class="ma-badge">${labels[e.kind]}${e.isSample?' · 体验场':''} · ${e.signed?'已签到':e.requiresSignup?'待报名':leading||e.lesson?'待签到':'已报名'}</span>
         <strong>${esc(e.club)}</strong></div>
       <p>${icon('calendar')}<span>${esc(e.date)}　${esc(e.time)}</span></p>
       <p>${icon('pin')}<span data-attendance-place>${esc(e.place||'地点待定')}</span></p>`
@@ -128,6 +130,8 @@ export function openAttendance(ctx,kind,id){
     q('[data-clear-location]').hidden=!!e.signed
     q('#ma-tip').textContent=e.signed?'本场已签到，无需重复提交。':
       e.requiresSignup?'请先报名，报名成功后再确认本场签到。':
+      leading&&e.lesson&&!e.coachId&&!e.teachingUnit?'本次记录你本人的出勤。结束训练无需等待签到。':
+      leading?'本次记录你本人的出勤。教练打卡照片请在首页的“教练签到”中上传。':
       '确认后将记录本场'+labels[e.kind]+'的出勤。'
     error.hidden=true
     resetPosition()
@@ -231,18 +235,46 @@ export function openAttendance(ctx,kind,id){
     select.disabled=true
     submit.hidden=submit.disabled=true
     q('.ma-position').hidden=q('.ma-event').hidden=true
-    q('#ma-tip').textContent='暂时没有可报名的活动或已发布的训练。候补成功后，相应活动也会出现在这里。'
+    q('#ma-tip').textContent=leading?'暂无可签到的场次。活动审批通过或训练发出通知后，可在这里签到。':'暂无可签到的场次。请从首页报名活动，或在「全部训练」中报名训练。'
     home.hidden=false
     home.onclick=()=>{
       dialog.close()
-      document.querySelector('.mc-member [data-go="home"]')?.click()
-      document.querySelector('.mc-grid, #mc-training')?.scrollIntoView({block:'center'})
+      document.querySelector('.yl-nav [data-go="home"]')?.click()
+      document.querySelector('.mc-grid, #mc-training, .yl-staff-panels .yl-heading')?.scrollIntoView({block:'center'})
     }
   }
   document.body.append(dialog)
   dialog.showModal()
   const timer=setInterval(tick,1000)
+  // A member may already be looking at the sign-in sheet when a session is cancelled.
+  // Drop obsolete options without silently switching the current sign-in target.
+  let seen=ctx.data.revision
+  async function syncTraining({detail}){
+    if(busy||seen===detail||!rows.some(r=>r.lesson))return
+    const previous=seen
+    try{
+      const data=await ctx.fresh()
+      if(!dialog.open||busy||seen!==previous)return
+      seen=data.revision
+      const active=new Set(reminders({...ctx,data}).filter(e=>e.lesson).map(e=>e.id))
+      const next=rows.filter(r=>!r.lesson||active.has(r.id))
+      if(next.length===rows.length)return
+      if(!next.includes(selected)){
+        dialog.close()
+        const cancelled=data.trainingHub.cancelled.some(t=>t.id===selected.id)
+        ctx.toast(cancelled?'本场训练已取消，无需签到。':'当前场次已不可签到，请核对报名或训练状态。')
+        return
+      }
+      rows=next
+      select.innerHTML=choices(rows,esc)
+      select.value=selected.key
+    }catch{
+      // Signing in still checks the current session on the server.
+    }
+  }
+  document.addEventListener('yl-revision',syncTraining)
   dialog.onclose=()=>{
+    document.removeEventListener('yl-revision',syncTraining)
     clearInterval(timer)
     request++
     dialog.remove()

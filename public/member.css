@@ -8,7 +8,7 @@
 .mc-summary{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-top:4px;color:white}
 .mc-summary svg{margin-left:-3px}
 .mc-summary i{height:10px;width:1px;background:#fff8}
-.yl .yl-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:4px;margin-top:12px;padding:14px 4px;border-radius:18px;background:white;border:1px solid var(--edge)}
+.yl .yl-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px;margin-top:12px;padding:14px 4px;border-radius:18px;background:white;border:1px solid var(--edge)}
 .yl .mc-top .yl-shortcuts{margin:0}
 .yl .yl-shortcuts>button{display:grid;grid-template-rows:44px 20px;align-content:center;justify-items:center;align-items:center;gap:6px;width:100%;min-width:0;color:var(--ink);font-size:13px;line-height:20px}
 .yl .yl-shortcuts>button b{font-weight:550;white-space:nowrap}
@@ -27,6 +27,28 @@
 .yl .mc-more{display:inline-flex;align-items:center;gap:5px;color:#c94518;font-size:13px;font-weight:600;min-height:32px}
 .yl .mc-more span{font-size:17px}
 .mc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.mc-own,.mc-others{margin-top:clamp(22px,2.5vw,32px)}
+.yl .mc-others .mc-more{gap:3px}
+.mc-others .mc-more span{font-size:14px}
+.mc-others .mc-more svg{transform:rotate(90deg)}
+.mc-others [aria-expanded=true] svg{transform:rotate(-90deg)}
+/* 手机每行两张，宽屏每行三张。只折叠其他俱乐部的未报名活动。 */
+@media(max-width:719.98px){
+  .mc-others:has([aria-expanded=false]) .mc-event:nth-child(n+5),
+  .yl .mc-others:not(:has(.mc-event:nth-child(5))) .mc-more{display:none}
+}
+@media(min-width:720px){
+  .mc-others:has([aria-expanded=false]) .mc-event:nth-child(n+7),
+  .yl .mc-others:not(:has(.mc-event:nth-child(7))) .mc-more{display:none}
+}
+@media(max-width:510px){
+  .yl .mc-own .mc-title{flex-wrap:wrap}
+  .yl .mc-own .mc-title h2{font-size:clamp(16px,4.3vw,19px);gap:5px}
+  .yl .mc-own .mc-title select{max-width:36%;font-size:12px;padding:7px 3px}
+}
+@media(max-width:364px){
+  .yl .mc-own .mc-title select{max-width:100%;width:100%}
+}
 .mc-event,.mc-sheet,.mc-numbers,.mc-prose,.yl .mc-recap,.mc-roster{border:1px solid var(--edge);border-radius:17px;overflow:hidden;box-shadow:0 5px 18px -9px #3d302815,0 1px 2px #44312204;background:white}
 .mc-event{display:flex;flex-direction:column;min-width:0;transition:transform .2s,box-shadow .2s}
 .yl .mc-open{display:flex;flex:1;flex-direction:column;text-align:left;min-width:0;width:100%;align-items:stretch}
@@ -166,10 +188,25 @@
 }
 
 /* Personal calendar and annual record */
-.mc-schedule,.mc-account,.mc-teams,.yl .mc-soft-empty{background:#fff;border:1px solid var(--edge);border-radius:18px;overflow:hidden}
+.mc-schedule,.mc-account,.yl .mc-soft-empty{background:#fff;border:1px solid var(--edge);border-radius:18px;overflow:hidden}
 .yl .yl-shortcuts [aria-controls] span{position:relative}
 .yl-shortcuts [aria-controls] em{display:grid;place-items:center;position:absolute;right:-7px;top:-6px;min-width:21px;height:21px;padding:0 4px;background:#e95324;border:2px solid #fff;border-radius:20px;font-size:11px;line-height:1;font-weight:700;font-style:normal;color:#fff}
 #mc-agenda,#mc-training{margin-top:26px;scroll-margin-block:90px 80px;border-radius:18px}
+.mc-cancellations{margin-top:18px;background:#fff3e9;border:1px solid #ffd7bf;border-radius:16px;padding:0 16px}
+.mc-cancellations article{display:flex;align-items:center;gap:12px;padding:14px 0}
+.mc-cancellations article+article{border-top:1px solid #ffd7bf}
+.mc-cancellations .mc-alert-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:#ffe3cf;color:#ba411b}
+.mc-cancellations h3{color:#b73716;font-size:15px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.mc-cancellations h3 span{color:var(--ink)}
+.mc-cancellations p{display:flex;gap:1px 12px;flex-wrap:wrap;margin-top:3px;font-size:13px;color:#735347}
+.mc-cancellations button{margin-left:auto;flex:none;padding:8px 12px;border:1px solid #ffc4a3;background:white;color:#aa3512;font-weight:600;border-radius:10px}
+@media(max-width:540px){
+ .mc-cancellations{padding:0 12px}
+ .mc-cancellations .mc-alert-icon{display:none}
+ .mc-cancellations article{gap:8px}
+ .mc-cancellations h3{display:grid;gap:2px}
+ .mc-cancellations button{font-size:13px;padding:9px}
+}
 .mc-training-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(294px,100%),1fr));gap:14px}
 .mc-training-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:16px;background:white;border:1px solid var(--edge);border-radius:18px}
 .mc-training-head{display:flex;align-items:center;gap:12px;margin-bottom:5px;grid-column:1/-1}
@@ -244,10 +281,6 @@ body.mobile:has(.mc-member[data-page=home]) #notice{bottom:auto;top:calc(80px + 
 .mc-point-log>div{padding:12px 0;display:flex;gap:12px;border-top:1px solid var(--edge)}
 .mc-point-log time{flex:none;color:var(--mute)}
 .mc-point-log b{margin-left:auto;color:#07795c}
-.mc-teams>div{display:flex;align-items:center;gap:12px;padding:12px 16px}
-.mc-teams>div+div{border-top:1px solid var(--edge)}
-.mc-teams .mc-art{width:44px;flex:none;aspect-ratio:1;border-radius:12px}
-.mc-teams small{margin-left:auto;color:#087751;background:#e9f8f2;padding:3px 8px;border-radius:8px}
 .yl .mc-check{color:var(--accent);background:#fff0e6;padding:8px 11px;border-radius:10px;font-size:13px;font-weight:600}
 .yl .mc-check[aria-pressed=true]{color:#056c50;background:#ebf8f3}
 @media(max-width:520px){

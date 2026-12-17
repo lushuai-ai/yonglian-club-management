@@ -1,0 +1,45 @@
+.yl .lr-review .mc-modes{width:fit-content;max-width:100%;flex-wrap:wrap}
+.yl .lr-review .mc-modes button{padding-inline:14px}
+.lr-review .mc-badge{align-items:flex-start}
+.lr-review .mc-badge small{font-size:12px;line-height:1.6}
+.lr-review .mc-badge .yl-link{margin-top:4px;font-size:13px}
+.lr-review .mc-season>div:not(:first-child){flex-shrink:0}
+.lr-training.mc-sheet{padding:4px 18px}
+.lr-training .mc-score-items b{color:var(--accent);font-size:22px}
+.yl .lr-training .yl-note{margin:-4px 16px 14px;text-align:center;font-size:12px}
+.lr-training summary span{float:right;color:var(--mute);font-weight:500;font-size:13px}
+.lr-training table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}
+.lr-training :is(th,td){padding:11px 8px;border-top:1px solid var(--edge)}
+.lr-training th:first-child{text-align:left}
+.lr-training thead th{color:#545f73;font-size:13px;background:#faf9f6}
+.lr-training th small{display:block;color:var(--mute);font-weight:400}
+@media(max-width:650px){
+  .lr-training.mc-sheet{padding-inline:8px}
+  .lr-training .mc-point-log{padding-inline:8px}
+  .lr-training .mc-score-items b{font-size:19px}
+  .lr-training table,.lr-training tbody{display:block}
+  .lr-training thead{display:none}
+  .lr-training tr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 0;padding:14px 0;border-top:1px solid var(--edge);align-items:center}
+  .lr-training :is(th,td){border:none;padding:0}
+  .lr-training th{grid-column:1/3}
+  .lr-training .lr-cost{grid-area:1/3/2/5;color:var(--mute);font-size:13px}
+  .lr-training .lr-cost::before{content:'成本　'}
+  .lr-training td[data-label]{text-align:center;font-weight:650}
+  .lr-training td[data-label]::after{content:attr(data-label);display:block;color:var(--mute);font-size:12px;font-weight:400}
+}
+@media(min-width:730px){
+  .lr-review .mc-badges,.lr-review .mc-reviews{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .lr-review .mc-badge{padding:18px}
+  .lr-review .mc-badge small,.lr-review .mc-recap .mc-sub{font-size:13px}
+  .yl .lr-review .mc-title{margin-block:24px 14px}
+  .yl .lr-review .mc-title h2{font-size:21px}
+  .yl .lr-review .mc-recap{grid-template-columns:94px minmax(0,1fr) 18px;gap:16px;padding:16px}
+  .lr-review .mc-recap strong{font-size:16px}
+}
+@media(max-width:375px){
+  .yl .lr-review .mc-modes{width:100%}
+  .yl .lr-review .mc-modes button{padding-inline:8px}
+  .lr-review .mc-badge{gap:10px;padding:12px}
+  .lr-review .mc-badge>span{width:36px;height:36px}
+  .lr-review .mc-badge b{font-size:15px}
+}

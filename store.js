@@ -25,10 +25,15 @@ function openStore(dbPath) {
   const all = (q,...args) => db.prepare(q).all(...args)
   const one = (q,...args) => db.prepare(q).get(...args)
   const run = (q,...args) => db.prepare(q).run(...args)
+  // Keep the original registration queue and record which places are cross-club trials.
+  if(!all('PRAGMA table_info(registrations)').some(c=>c.name==='trial')){
+    db.exec('ALTER TABLE registrations ADD COLUMN trial INTEGER NOT NULL DEFAULT 0')
+  }
   const changes=db.prepare('SELECT total_changes() AS n')
   const instance=randomUUID()
   let commit=0
   const revision=()=>instance+'-'+commit
+  const markChanged=()=>{commit++}
   function transaction(fn) {
     const before=changes.get().n
     db.exec('BEGIN IMMEDIATE')
@@ -36,12 +41,12 @@ function openStore(dbPath) {
       const result=fn()
       const changed=changes.get().n!==before
       db.exec('COMMIT')
-      if(changed)commit++
+      if(changed)markChanged()
       return result
     }
     catch(err){ db.exec('ROLLBACK'); throw err }
   }
-  const modules=[require('./directory'),require('./event-extra'),require('./training'),require('./leisure'),require('./merit'),require('./attendance'),require('./coach')]
+  const modules=[require('./directory'),require('./club-join'),require('./club-profile'),require('./event-extra'),require('./coach-proof'),require('./coach-profile'),require('./training'),require('./session-roster'),require('./leisure'),require('./merit'),require('./attendance'),require('./coach')]
   let data
   function reset() {
     if(data)for(const mod of modules)mod.reset?.(data)
@@ -64,14 +69,14 @@ function openStore(dbPath) {
   const seed=Object.fromEntries(tables.map(kind=>[kind,all('SELECT data FROM sample WHERE kind=? ORDER BY rowid',kind).map(row=>JSON.parse(row.data))]))
   const people=seed.person.filter(p=>p.member_code).map(p=>({id:p.id,name:nameOf(p)}))
   const memberships=seed.membership.filter(m=>m.join_date<='2026-12-31' && (!m.leave_date||m.leave_date>='2026-01-01')).map(({person_id,club_id,join_date,leave_date})=>({person_id,club_id,join_date,leave_date}))
-  const roles=Object.fromEntries(['M001','M002','M004','M003'].map(id=>[id,{name:people.find(p=>p.id===id).name,label:seed.role_assignment.find(r=>r.person_id===id)?.role||'会员'}]))
+  const roles=Object.fromEntries(['M001','M002','M004'].map(id=>[id,{name:people.find(p=>p.id===id).name,label:seed.role_assignment.find(r=>r.person_id===id)?.role||'会员'}]))
   const names=Object.fromEntries(people.map(p=>[p.id,p.name]))
   const showcase=samples.map(e=>({...e,clubName:seed.club.find(c=>c.id===e.clubId).name}))
   const sample=showcase.find(e=>e.id==='TRY-12')
   const orders=()=>all('SELECT data FROM orders ORDER BY rowid DESC').map(r=>({clubId:C,...JSON.parse(r.data)}))
   const getOrder=id=>showcase.find(e=>e.id===id)||orders().find(o=>o.id===id)
-  const signups=id=>all('SELECT person AS id,status FROM registrations WHERE oid=? ORDER BY seq',id)
-    .map(r=>({...r,name:Object.hasOwn(names,r.id)?names[r.id]:one('SELECT name FROM roster_import WHERE code=?',r.id)?.name||r.id}))
+  const signups=id=>all('SELECT person AS id,status,trial FROM registrations WHERE oid=? ORDER BY seq',id)
+    .map(({id,status,trial})=>({id,status,...(trial?{trial:true}:{}),name:Object.hasOwn(names,id)?names[id]:one('SELECT name FROM roster_import WHERE code=?',id)?.name||id}))
   function save(order,actor,action,note=''){
     run('INSERT INTO orders(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',order.id,JSON.stringify(order))
     run('INSERT INTO log(oid,at,actor,action,note) VALUES(?,?,?,?,?)', order.id,dateCN(),names[actor],action,note)
@@ -79,9 +84,10 @@ function openStore(dbPath) {
   function training() {
     const t=one('SELECT * FROM training WHERE id=1')
     return {date:'2026-12-17',title:'周四合唱排练',time:'10:30–12:00',location:seed.club.find(c=>c.id===C).training_location,hours:2,
-      notified:!!t.notified,member:!!t.member,teacher:!!t.teacher,completed:!!t.completed}
+      notified:!!t.notified,member:!!t.member,teacher:!!t.teacher,completed:!!t.completed,
+      ...(t.cancelledAt?{cancelledAt:t.cancelledAt}:{})}
   }
-  data = {db,all,one,run,transaction,revision,reset,seed,people,memberships,roles,names,orders,getOrder,signups,save,training,sample,showcase}
+  data = {db,all,one,run,transaction,revision,markChanged,reset,seed,people,memberships,roles,names,orders,getOrder,signups,save,training,sample,showcase}
   require('./achievements').init(data)
   // Verified read-only venue observations are independent of the resettable booking demo.
   require('./venue-snapshot').init(data)

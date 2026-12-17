@@ -1,0 +1,33 @@
+button.sr-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;min-height:38px;border-radius:10px;border:0;white-space:nowrap;font-size:14px;line-height:1.45;font-weight:600;color:#be4517;background:#ffefe4}
+button.sr-button:hover{filter:brightness(.96)}
+button.sr-signup{background:#dd4d1a;color:white}
+button.sr-cancel{background:#f1f3f6;color:#526176}
+.sr-signup-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#58667a}
+.tr-actions .sr-signup-row{margin-right:auto;flex-wrap:wrap}
+.sr-dialog{box-sizing:border-box;border:none;border-radius:20px;padding:20px;width:min(540px,94vw);max-width:100%;max-height:88dvh;overflow:hidden;color:#1d2a3e;box-shadow:0 10px 50px #1c263233;font-size:14px;line-height:1.55;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sr-dialog[open]{display:flex;flex-direction:column}
+.sr-dialog::backdrop{background:#17243757}
+.sr-dialog header,.sr-search,.sr-totals{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.sr-dialog header{justify-content:space-between}
+.sr-dialog h2{margin:3px 0 0;font-size:19px;line-height:1.45}
+.sr-dialog button[data-close]{padding:0;flex:none;color:#48596f;background:#f4f6f8;border:0;border-radius:50%;font:23px/34px sans-serif;width:34px}
+.sr-dialog small{display:block;color:#67758a;font-size:12px;font-weight:400}
+.sr-totals{flex-wrap:wrap;gap:4px 12px;padding:14px 0 10px;color:#56647a;font-size:13px}
+.sr-totals b{color:#1d2a3e;font-size:15px}
+.sr-search input,.sr-search select{border:1px solid #dde1e7;border-radius:10px;padding:9px 10px;background:#fff;color:#24354b}
+.sr-search input{min-width:0;flex:1}
+.sr-results{min-height:0;overflow-y:auto;margin-top:15px;overscroll-behavior:contain}
+.sr-results table{width:100%;border-spacing:0;table-layout:fixed;text-align:left}
+.sr-results th{position:sticky;top:0;background:#f6f7f9;font-size:13px;color:#576477}
+.sr-results td,.sr-results th{padding:10px;border-bottom:1px solid #edf0f3}
+.sr-results th:first-child{width:48%}
+.sr-results td:first-child{font-weight:600}
+.sr-results td span{color:#087b5e;font-weight:600}
+.sr-results p{margin:18px 0;text-align:center;color:#687587}
+@media(max-width:420px){
+  .sr-dialog{padding:16px}
+  .sr-results td,.sr-results th{padding:9px 5px}
+  .sr-totals b{flex-basis:100%}
+  .sr-search input{font-size:16px}
+  button.sr-button{font-size:13px;padding:8px 10px}
+}

@@ -18,7 +18,7 @@ async function read(s,image){
   files.jpeg(image)
   const config=models.settings(s)
   if(!config)fail('还没有配置识别模型，可以直接填写',503)
-  const clubs=s.seed.club.filter(c=>c.active)
+  const clubs=[require('./directory').managedClub(s,'M002')]
   let value
   try{
     const reply=await models.call(config,{temperature:0,max_tokens:500,messages:[
@@ -39,8 +39,8 @@ async function read(s,image){
 
 function report(s,input){
   const bytes=files.jpeg(input.image)
-  const club=s.seed.club.find(c=>c.active&&c.id===input.clubId)
-  if(!club)fail('请选择俱乐部')
+  if(!input.clubId)fail('请选择俱乐部')
+  const club=require('./directory').requireClub(s,input.role,input.clubId)
   const name=line(input.name,'活动名称',100),location=line(input.location,'活动地点',160,true),recap=line(input.recap,'活动记录',1000,true)
   const {date,participants,counted=null}=input
   if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||!date.startsWith(year+'-'))fail('请选择 '+year+' 年的有效日期')

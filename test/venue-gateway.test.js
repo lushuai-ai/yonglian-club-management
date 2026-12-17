@@ -21,7 +21,8 @@ function setup(t,db=':memory:'){
   }
   const s=openStore(db)
   t.after(()=>{if(s.db.isOpen)s.db.close()})
-  const act=(op,input={},principal)=>perform(s,{role:'M002',action:'venue.'+op,...input},principal)
+  // 已移除的身份在进入异步场馆接口前同步拒绝，统一用 rejects 验证两条路径。
+  const act=async(op,input={},principal)=>perform(s,{role:'M002',action:'venue.'+op,...input},principal)
   const read=(input={},principal)=>act('read',{date,...input},principal)
   return {s,act,read}
 }

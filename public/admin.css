@@ -161,7 +161,7 @@ body.admin{background:#f7f7f8}
 body.admin:has(.yd-full[open]){overflow:hidden}
 .yd-full[data-page=wallet]{background:#f5f6f8}
 .yd-full:not([data-page=wallet]) .yd-content{max-width:1440px;margin:0 auto}
-.yd-full:is([data-page=event],[data-page=info]) .yd-content{max-width:1120px}
+.yd-full:is([data-page=event],[data-page=info]) .yd-content:not(:has(.yd-to-review)){max-width:1120px}
 .yd-admin .yd-return{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:8px 13px 8px 8px;
   font-size:14px;font-weight:600;color:#434f63;line-height:1.5;white-space:nowrap;background:#fff;border:1px solid #dce1e8;border-radius:9px}
 .yd-admin .yd-return:hover{color:var(--yd-burn);background:#fff7f2;border-color:#ffccb4}
@@ -215,10 +215,48 @@ body.admin:has(.yd-full[open]){overflow:hidden}
 .yd-over{background:#fff2f1}
 .yd-danger,.yd-over dd:last-child,.yd-over p{color:#c42c35!important}
 .yd-event-grid{margin-top:12px;align-items:start}
-.yd-to-review{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,35%);gap:24px}
+.yd-to-review{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,30%,380px);gap:24px}
+.yd-expenses{container-type:inline-size;border:1px solid var(--yd-stroke);border-radius:12px;overflow:hidden}
+.yd-expenses table{border-collapse:collapse;width:100%;text-align:left;color:var(--yd-text);font-size:.95em}
+.yd-expenses :is(th,td){padding:10px;vertical-align:top}
+.yd-expenses th{white-space:nowrap;font-weight:600;color:var(--yd-ink);background:#f7f8fa}
+.yd-expenses tbody td{border-top:1px solid var(--yd-stroke)}
+.yd-expenses tbody td:first-child{font-weight:600;color:var(--yd-ink);width:17%}
+.yd-expenses tbody td:last-child{white-space:pre-wrap;width:23%}
+.yd-expenses tbody tr:hover{background:#fffbf7}
+.yd-expenses :is(th,td):nth-child(2),.yd-expenses :is(th,td):nth-child(3){text-align:center}
+.yd-expenses :is(th,td):nth-child(n+4):nth-last-child(n+3),.yd-expenses tfoot td{white-space:nowrap;text-align:right}
+.yd-expenses tfoot :is(th,td){background:#fff5ee;color:var(--yd-burn);font-weight:650}
+@container (max-width:715px){
+  .yd-expenses :is(table,tbody,tfoot){display:block}
+  .yd-expenses thead,.yd-expenses tfoot td:last-child{display:none}
+  .yd-expenses tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;padding:12px}
+  .yd-expenses tbody tr+tr{border-top:1px solid var(--yd-stroke)}
+  .yd-expenses tbody tr td:nth-child(n){width:auto;display:flex;gap:8px;white-space:normal;padding:0;border:0;text-align:left}
+  .yd-expenses td:first-child,.yd-expenses td:nth-last-child(-n+2){grid-column:1/-1}
+  .yd-expenses td:not(:first-child)::before{content:attr(data-label);flex:none;font-size:.94em;color:var(--yd-dim);font-weight:400}
+  .yd-expenses tfoot tr{display:flex;flex-wrap:wrap;gap:4px 14px;background:#fff5ee;padding:12px}
+  .yd-expenses tfoot :is(th,td){padding:0}
+  .yd-expenses tfoot th{margin-right:auto}
+  .yd-expenses tfoot td::before{margin-right:6px}
+}
 .yd-decision{border-radius:15px;background:#fffbf6;border:1px solid #f6e1cf;padding:20px;margin-top:15px;position:sticky;top:90px}
 .yd-decision p{color:var(--yd-text);margin:10px 0 18px}
 .yd-decision label{display:block;font-weight:550}
+.yd-teaching{min-width:0;margin:0 0 16px;padding:0;border:0}
+.yd-teaching legend{padding:0;font-weight:550}
+.yd-teaching-mode{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.yd-teaching label,.yd-teaching [name=teachingUnit]{border-radius:9px;background:white;border:1px solid #dadfe3;padding:9px 4px;cursor:pointer}
+.yd-teaching label:has(:checked){color:var(--yd-burn);border-color:var(--yd-orange);background:var(--yd-peach)}
+.yd-teaching-mode label{position:relative;text-align:center}
+.yd-teaching-mode input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.yd-teaching-mode label:has(:focus-visible){outline:2px solid var(--yd-ink);outline-offset:1px}
+.yd-teaching-coaches,.yd-teaching [name=teachingUnit]{display:none;margin-bottom:8px}
+.yd-teaching:has([value=coach]:checked) .yd-teaching-coaches{display:grid;gap:6px;max-height:165px;overflow:auto}
+.yd-teaching-coaches label{display:flex;align-items:center;gap:8px;padding:8px;overflow-wrap:anywhere}
+.yd-teaching-coaches input{flex:none;margin:0;accent-color:var(--yd-orange)}
+.yd-teaching:has([value=unit]:checked) [name=teachingUnit]{display:block;cursor:text;width:100%;padding:10px;font:inherit}
+.yd-teaching small{display:block;color:var(--yd-text);font-size:var(--yd-small);font-weight:400}
 .yd-content textarea{font:inherit;line-height:1.6;resize:vertical;outline:none;width:100%;display:block;background:#fff;color:var(--yd-ink);padding:12px;font-weight:400;border:1px solid #dadfe3;border-radius:10px;margin:7px 0}
 .yd-actions{display:flex;gap:12px;margin-top:17px;align-items:center}
 .yd-actions button{flex:1}

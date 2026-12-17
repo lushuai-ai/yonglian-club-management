@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const {openStore}=require('../store')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
+const image=require('./fixtures/coach-photo.cjs')
 function setup(t){
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
@@ -37,10 +38,15 @@ test('同一合同跨项目共享额度，空价待询，新活动可按原单�
   assert.equal(p.at(-2).tag,'待询价')
   assert.throws(()=>run('contract',item))
   const form={date:'2026-12-22',name:'游泳培训',clubId:'C01',reference:'ACT001',lines:[{category:'活动费',amount:50000}]}
+  assert.throws(()=>run('submit',form,'M002'),{status:403})
+  s.seed.role_assignment.find(r=>r.person_id==='M002').club_id=form.clubId
+  assert.throws(()=>run('submit',form,'M002'),{status:403})
+  assert.ok(!snapshot(s,'M002').histories.some(h=>h.id===form.reference))
+  delete form.reference
   const {id}=run('submit',form,'M002')
   run('review',{id,approve:true})
   run('end',{id},'M002')
-  run('settle',{id,actual:45000},'M002')
+  run('settle',{id,actual:45000,coachAttended:false},'M002')
   run('audit',{id,approve:true})
   assert.equal(snapshot(s).histories.find(h=>h.id===id).actual,45000)
   const copy=run('submit',{...form,reference:id,date:'2026-12-29'},'M002')
@@ -83,8 +89,8 @@ test('年度汇报按俱乐部定位实际场次与已填成本，不把试导�
     weeks:1,hours:2,venueId:'V01',slot:'18:00–19:30',notify:true,venueFee:10000,instructionFee:24000,otherCost:0
   })
   run('training.record',{sessionId,person:'TEST_M',type:'member'})
-  run('checkin',{sessionId},'M003')
-  run('training.complete',{sessionId})
+  s.seed.role_assignment.find(r=>r.person_id==='M002').club_id='C01'
+  run('training.complete',{sessionId,coachProof:{name:'陈老师',image}},'M002')
   const report=await run('summary')
   const ref=title=>report.sources.find(r=>r.title===title)
   assert.ok(ref('训练场次').source.includes('#'+sessionId))

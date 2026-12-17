@@ -170,7 +170,8 @@ async function model({act,esc},{content,$,val,say}){
     const value=info[type], image=type==='image'
     content.innerHTML=`<p class="yx-tip">只有手动配置后才会调用所选服务。密钥只在本次服务进程中使用，重启后清除。请勿录入未经授权的地址或数据。</p>
       ${buttons(...['text','image'].map((k,i)=>btn(k,(i?'图片模型':'文字模型')+' · '+(info[k].name?'已配置':'未配置'),type===k)))}
-      <section><h3>${image?'宣传海报背景图':'活动策划、宣传语与年度总结'}</h3>
+      <section><h3>${image?'宣传海报背景图':'AI教练、活动策划、宣传语与年度总结'}</h3>
+      ${image?'':'<p class="yx-muted">会员同意后，AI教练才会发送身高、体重、年龄、性别、问题、最近对话及可选场次，用于生成个人计划。请使用获准处理这些资料的服务。</p>'}
       <p class="yx-muted">${image?'兼容 Images Generations，返回 b64_json 格式。仅在点选生成背景时调用。':'兼容 Chat Completions，需支持 JSON 文本输出。测试使用固定短句，不发送会员或台账数据。'}</p>
       <label>完整接口地址<input name="url" type="url" autocomplete="off" value="${esc(value.url)}" placeholder="https://服务地址/v1/${image?'images/generations':'chat/completions'}"></label>
       <br><div class="yx-split">${field('name','模型名称','填写服务商的模型 ID','value="'+esc(value.name)+'"')}

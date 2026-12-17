@@ -23,18 +23,42 @@ const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999
 const permit=(ok)=>check(ok,'当前身份不可执行此操作',403)
 const rawTeacher=s=>s.seed.coach.find(c=>c.person_id===teacher)
 function init(s){
+  const sessionSchema=`CREATE TABLE IF NOT EXISTS training_sessions (
+      id INTEGER PRIMARY KEY CHECK(id>=2), clubId TEXT NOT NULL, title TEXT NOT NULL,
+      date TEXT NOT NULL, slot TEXT NOT NULL, venueId TEXT NOT NULL, location TEXT NOT NULL,
+      course TEXT NOT NULL, coachId TEXT, hours REAL NOT NULL, notified TEXT, completed TEXT,
+      series INTEGER, cancelledAt TEXT
+    );`
+  // Only active occurrences hold their venue, club and (optional) coach.
+  // Keep the cancelled rows and their IDs for audit and for older sign-in links.
+  const indexes=['venueId','coachId','clubId'].map(key=>
+    `CREATE UNIQUE INDEX IF NOT EXISTS reserved_${key} ON training_sessions(date,slot,${key}) WHERE cancelledAt IS NULL;`).join('\n')
+  const columns=s.all('PRAGMA table_info(training_sessions)')
+  const hasCancellation=columns.some(c=>c.name==='cancelledAt')
+  if(columns.length&&(!hasCancellation||columns.some(c=>c.name==='coachId'&&c.notnull))){
+    s.transaction(()=>s.db.exec(`ALTER TABLE training_sessions RENAME TO training_sessions_old;
+      ${sessionSchema}
+      INSERT INTO training_sessions SELECT *${hasCancellation?'':',NULL'} FROM training_sessions_old;
+      DROP TABLE training_sessions_old;
+      ${indexes}`))
+  }
+  if(!s.all('PRAGMA table_info(training)').some(c=>c.name==='cancelledAt'))
+    s.db.exec('ALTER TABLE training ADD COLUMN cancelledAt TEXT')
   s.db.exec(`CREATE TABLE IF NOT EXISTS training_staff (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, courses TEXT NOT NULL,
       rate INTEGER, targetSessions INTEGER, targetHours REAL
     );
+    CREATE TABLE IF NOT EXISTS coach_accounts (
+      coachId TEXT PRIMARY KEY REFERENCES training_staff(id) ON DELETE CASCADE,
+      memberId TEXT NOT NULL UNIQUE
+    );
     CREATE TABLE IF NOT EXISTS training_cert_meta (
       id INTEGER PRIMARY KEY REFERENCES certificates(id) ON DELETE CASCADE, issuer TEXT, issued TEXT
     );
-    CREATE TABLE IF NOT EXISTS training_sessions (
-      id INTEGER PRIMARY KEY CHECK(id>=2), clubId TEXT NOT NULL, title TEXT NOT NULL,
-      date TEXT NOT NULL, slot TEXT NOT NULL, venueId TEXT NOT NULL, location TEXT NOT NULL,
-      course TEXT NOT NULL, coachId TEXT NOT NULL, hours REAL NOT NULL, notified TEXT, completed TEXT,
-      series INTEGER, UNIQUE(date,slot,venueId), UNIQUE(date,slot,coachId), UNIQUE(date,slot,clubId)
+    ${sessionSchema}
+    ${indexes}
+    CREATE TABLE IF NOT EXISTS training_cancellation_notices (
+      person TEXT NOT NULL, sessionId INTEGER NOT NULL, readAt TEXT, PRIMARY KEY(person,sessionId)
     );
     CREATE TABLE IF NOT EXISTS training_requests (
       id INTEGER PRIMARY KEY, applicant TEXT NOT NULL, form TEXT NOT NULL, status TEXT NOT NULL,
@@ -64,6 +88,7 @@ function init(s){
 }
 function reset(s){
   s.db.exec(`DELETE FROM training_staff;DELETE FROM training_cert_meta;
+    DELETE FROM training_cancellation_notices;
     DELETE FROM training_requests;DELETE FROM training_sessions;DELETE FROM training_sign;DELETE FROM training_costs;DELETE FROM training_payroll;`)
 }
 
@@ -76,7 +101,7 @@ function library(s){
       candidate:!!people.get(id)?.coach_candidate,clubIds:[],certificates:[],history:[],source:'台账导入'})
     return rows.get(id)
   }
-  Object.assign(get(teacher),{name:s.roles[teacher].name,kind:original.kind,courses:original.courses,
+  Object.assign(get(teacher),{name:s.people.find(p=>p.id===teacher).name,kind:original.kind,courses:original.courses,
     rate:cents(original.hourly_rate),targetSessions:12,targetHours:24,clubIds:original.club_ids,source:'演示数据'})
   for(const p of people.values())if(p.coach_candidate)get(p.id)
   for(const c of s.seed.certificate){
@@ -96,7 +121,7 @@ function library(s){
       profile.clubIds=[...new Set(profile.clubIds.concat(lesson.clubIds))]
     }
   }
-  for(const item of s.all('SELECT * FROM training_staff ORDER BY id')){
+  for(const item of s.all('SELECT a.*,b.memberId FROM training_staff a LEFT JOIN coach_accounts b ON b.coachId=a.id ORDER BY a.id')){
     if(!rows.has(item.id))get(item.id).source='演示数据'
     Object.assign(get(item.id),item,{courses:JSON.parse(item.courses),edited:true})
   }
@@ -111,12 +136,19 @@ function library(s){
   }
   return {coaches:[...rows.values()],lessons}
 }
-function sessions(s){
+function sessionRows(s){
   const legacy=s.training()
-  const list=[{id:1,...legacy,clubId:C,venueId:'V01',slot:legacy.time,course:rawTeacher(s).courses[0],coachId:teacher},
-    ...s.all(`SELECT t.*, r.id AS requestId, r.applicant FROM training_sessions t
+  return [{id:1,...legacy,clubId:C,venueId:'V01',slot:legacy.time,course:rawTeacher(s).courses[0],coachId:teacher,
+    eventId:null,eventName:null,teachingUnit:null},
+    ...s.all(`SELECT t.*, r.id AS requestId, r.applicant,
+      json_extract(r.form,'$.eventId') AS eventId, json_extract(r.form,'$.eventName') AS eventName,
+      json_extract(r.form,'$.teachingUnit') AS teachingUnit, json_extract(r.form,'$.coachName') AS coachName
+      FROM training_sessions t
       LEFT JOIN training_requests r ON t.series=r.series ORDER BY t.date,t.slot`).map(t=>({...t,
       notifiedAt:t.notified,completedAt:t.completed,notified:!!t.notified,completed:!!t.completed,time:t.slot}))]
+}
+function sessions(s,all=sessionRows(s)){
+  const list=all.filter(t=>!t.cancelledAt)
   const signs=s.all('SELECT * FROM training_sign ORDER BY sessionId,person')
   const costs=new Map(s.all('SELECT * FROM training_costs').map(row=>[row.sessionId,row]))
   const registered=require('./directory').roster(s).memberships
@@ -163,7 +195,12 @@ function payroll(s,coaches,list){
 }
 function info(s){
   const {coaches,lessons}=library(s)
-  const list=sessions(s)
+  const all=sessionRows(s)
+  const list=sessions(s,all)
+  const cancelled=all.filter(t=>t.cancelledAt)
+    .map(({id,title,date,slot,location,clubId,notified,requestId,cancelledAt})=>
+      ({id,title,date,slot,time:slot,location,clubId,notified,requestId:requestId??null,cancelledAt}))
+    .sort((a,b)=>b.cancelledAt.localeCompare(a.cancelledAt)||b.id-a.id)
   const statements=payroll(s,coaches,list)
   const m=coaches.find(c=>c.id===teacher)
   const signed=list.filter(t=>t.coachId===teacher&&t.teacher)
@@ -176,7 +213,7 @@ function info(s){
     cost:t.cost,sessionId:t.id,memberIds:t.signs.filter(r=>r.type==='member').map(r=>r.person),数据来源:'演示数据'
   }))
   const history=s.seed.training_month.filter(r=>r.year===year&&r.month<=6).map(r=>({...r,cost:cents(r.cost)}))
-  const trainingHub={coaches,lessons,sessions:list,requests:trainingRequests(s,list),statements,history,rows,year}
+  const trainingHub={coaches,lessons,sessions:list,cancelled,requests:trainingRequests(s,all),statements,history,rows,year}
   return {training:s.training(),coach,trainingHub,rows}
 }
 
@@ -200,6 +237,16 @@ function profile(s,input){
   s.run(`INSERT INTO training_staff VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
     kind=excluded.kind,courses=excluded.courses,rate=excluded.rate,targetSessions=excluded.targetSessions,
     targetHours=excluded.targetHours`,id,name,kind,JSON.stringify(courses),rate,targetSessions,targetHours)
+  if(Object.hasOwn(input,'memberId')){
+    check(id!==teacher,'固定教练已关联演示会员，不可更改')
+    const account=typeof input.memberId==='string'?input.memberId.trim():null
+    check(account!==null,'请填写有效会员编号')
+    if(account){
+      check(account!==teacher&&!s.one('SELECT 1 FROM coach_accounts WHERE memberId=? AND coachId<>?',account,id),'该会员已绑定其他教练档案')
+      require('./directory').demoPerson(s,member,account)
+      s.run('INSERT INTO coach_accounts VALUES(?,?) ON CONFLICT(coachId) DO UPDATE SET memberId=excluded.memberId',id,account)
+    }else s.run('DELETE FROM coach_accounts WHERE coachId=?',id)
+  }
   return {id}
 }
 function certificate(s,input){
@@ -229,21 +276,44 @@ function cost(s,sessionId,input){
     venueFee=excluded.venueFee,instructionFee=excluded.instructionFee,otherCost=excluded.otherCost`,sessionId,...fees.map(k=>values[k]))
   return {sessionId}
 }
-function canManage(role,t){
-  return role===admin||role===lead&&(t.clubId===C||t.applicant===lead)
+function canManage(s,role,t){
+  return role===admin||role===lead&&t.clubId===require('./directory').managedClub(s,role).id
 }
 function ensureOpen(s,person,period){
   check(!s.one('SELECT 1 FROM training_payroll WHERE person=? AND period=?',person,period),
     '这位教师当月的核算单已确认，请选择其他月份或教练',409)
 }
+// The budget decision is the only authority for a leader's teaching arrangement.
+function arrangement(s,input){
+  check(input.eventId==null||typeof input.eventId==='string','请选择对应活动')
+  check(input.useCoach===undefined||typeof input.useCoach==='boolean','请选择是否安排授课')
+  const eventId=input.eventId?.trim()||''
+  const event=eventId?s.getOrder(eventId):null
+  if(eventId){
+    check(event&&!event.isSample,'请选择已通过预算审批的活动',409)
+    check(event.clubId===input.clubId,'仅可关联本人负责的俱乐部活动',403)
+    check(event.status==='报名中','关联活动尚未通过预算审批或已结束，请重新选择',409)
+    check(!event.coachId||!event.teachingUnit,'活动授课安排有冲突，请联系管理员',409)
+  }
+  const assigned=input.useCoach===false?null:event
+  const coachId=assigned?.coachId||null
+  const teachingUnit=assigned?.teachingUnit||null
+  return {eventId,eventName:event?.name||'',useCoach:!!(coachId||teachingUnit),
+    coachId,coachName:coachId?assigned.coachName:null,teachingUnit}
+}
 // Validate both at submission and at approval. Pending requests do not hold
 // a slot, add sessions to the ledger, or notify members.
-function plan(s,input){
-  const {clubId,venueId,slot,course,coachId,hours,date:first,weeks=1}=input
+function plan(s,input,teaching){
+  const {clubId,venueId,slot,hours,date:first,weeks=1}=input
   check(s.seed.club.some(c=>c.active&&c.id===clubId),'请选择俱乐部')
   const title=text(input.title,60,'训练名称')
-  const coach=library(s).coaches.find(c=>c.id===coachId)
-  check(coach?.active&&coach.courses.includes(course),'请从库中选择已确认的教练及其可教课程')
+  const coachId=teaching?teaching.coachId:input.coachId||null
+  let course=title
+  if(coachId){
+    const coach=library(s).coaches.find(c=>c.id===coachId)
+    course=input.course||coach?.courses[0]
+    check(coach?.active&&coach.courses.includes(course),'请从库中选择已确认的教练及其可教课程')
+  }
   check(typeof hours==='number'&&Number.isInteger(hours*2)&&hours>=0.5&&hours<=24,'课时按 0.5 递增，至多 24 课时')
   check(Number.isInteger(weeks)&&weeks>=1&&weeks<=12,'每次可连续排 1–12 周')
   check(date(first)&&first>=`${year}-07-01`&&first<=`${year}-12-31`,'训练请选 2026 年下半年，上半年为只读月度台账')
@@ -254,25 +324,26 @@ function plan(s,input){
   for(let i=0;i<weeks;i++){
     const day=new Date(Date.parse(first)+i*7*86400000).toISOString().slice(0,10)
     check(day<=`${year}-12-31`,'周排期跨年，请减少周数或调整首场日期')
-    ensureOpen(s,coachId,day.slice(0,7))
+    if(coachId)ensureOpen(s,coachId,day.slice(0,7))
     location=leisure.assertAvailable(s,{venueId,date:day,slot}).name
     check(!previous.some(t=>t.date===day&&t.slot===slot&&
-      (t.venueId===venueId||t.coachId===coachId||t.clubId===clubId)),
+      (t.venueId===venueId||(coachId&&t.coachId===coachId)||t.clubId===clubId)),
       `${day} ${slot} 演示排期冲突，场地、教师或俱乐部已有安排`,409)
     days.push(day)
   }
-  return {clubId,title,date:first,days,weeks,slot,venueId,location,course,coachId,hours,...amounts(input)}
+  return {clubId,title,date:first,days,weeks,slot,venueId,location,course,hours,...(teaching||{coachId,...amounts(input)})}
 }
-function schedule(s,input){
+function schedule(s,input,teaching){
   permit(input.role===admin)
-  const p=plan(s,input)
+  const p=plan(s,input,teaching)
   const first=s.one('SELECT COALESCE(MAX(id),1)+1 AS n FROM training_sessions').n
   // Every occurrence and the review decision are in the caller's transaction.
   const ids=p.days.map((day,i)=>{
     const id=first+i
-    s.run('INSERT INTO training_sessions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',id,p.clubId,p.title,day,p.slot,p.venueId,p.location,
+    s.run(`INSERT INTO training_sessions(id,clubId,title,date,slot,venueId,location,course,coachId,hours,notified,completed,series)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,p.clubId,p.title,day,p.slot,p.venueId,p.location,
       p.course,p.coachId,p.hours,input.notify===true?dateCN():null,null,first)
-    cost(s,id,p)
+    if(!teaching)cost(s,id,p)
     return id
   })
   return {ids}
@@ -291,13 +362,15 @@ function requestById(s,{requestId,version}){
 }
 function apply(s,input){
   permit(input.role===lead)
+  const club=require('./directory').requireClub(s,input.role,input.clubId)
+  input={...input,clubId:club.id}
   let {requestId}=input
   if(requestId!=null){
     const row=requestById(s,input)
-    permit(row.applicant===input.role)
+    permit(row.applicant===input.role&&JSON.parse(row.form).clubId===club.id)
     check(row.status==='已退回','仅可修改已退回的训练申请',409)
   }
-  const form=JSON.stringify(plan(s,input))
+  const form=JSON.stringify(plan(s,input,arrangement(s,input)))
   check(!s.one("SELECT id FROM training_requests WHERE status='待审批' AND form=?",form),'同一训练已提交审批，请勿重复提交',409)
   const status='待审批'
   if(requestId==null){
@@ -316,52 +389,103 @@ function review(s,input){
   check(typeof input.approve==='boolean','请明确审批结果')
   const note=input.approve&&!input.note?'':text(input.note,500,'审批意见')
   const status=input.approve?'已通过':'已退回'
-  const ids=input.approve?schedule(s,{...JSON.parse(row.form),role:admin,notify:true}).ids:[]
+  let ids=[]
+  if(input.approve){
+    const form=JSON.parse(row.form)
+    require('./directory').requireClub(s,row.applicant,form.clubId)
+    // Older stored requests have no eventId and keep their original coach and costs.
+    const teaching=Object.hasOwn(form,'eventId')?arrangement(s,form):null
+    if(teaching)check(teaching.coachId===form.coachId&&teaching.teachingUnit===form.teachingUnit,
+      '活动授课安排已变更，请退回训练申请后重新提交',409)
+    ids=schedule(s,{...form,role:admin,notify:true},teaching).ids
+  }
   s.run('UPDATE training_requests SET status=?,note=?,reviewedAt=?,series=? WHERE id=?',
     status,note,dateCN(),ids[0]??null,row.id)
   return {requestId:row.id,status,ids}
 }
+function cancelTraining(s,t){
+  permit(canManage(s,lead,t))
+  check(!t.completed,'已结束的训练不能取消',409)
+  check(!t.teacher&&!s.one("SELECT 1 FROM coach_proofs WHERE kind='training' AND ref=?",String(t.id)),
+    '已登记教练签到或凭证的训练不能取消',409)
+  const cancelledAt=dateCN()
+  if(t.id===1)s.run('UPDATE training SET cancelledAt=? WHERE id=1',cancelledAt)
+  else s.run('UPDATE training_sessions SET cancelledAt=? WHERE id=?',cancelledAt,t.id)
+  // Freeze the original audience. Joining later must not replay old cancellations.
+  const recipients=t.notified?t.roster:[]
+  for(const person of recipients)s.run('INSERT INTO training_cancellation_notices(person,sessionId) VALUES(?,?)',person,t.id)
+  return {sessionId:t.id,cancelledAt,notified:t.notified,noticeCount:recipients.length}
+}
+function acknowledgeCancellation(s,input,personId){
+  const {sessionId}=input
+  permit(input.role===member&&personId===(input.demoMember??member)&&
+    !['person','personId','member','memberId'].some(key=>Object.hasOwn(input,key)))
+  check(Number.isSafeInteger(sessionId)&&sessionId>0,'请选择训练取消通知')
+  const row=s.one('SELECT readAt FROM training_cancellation_notices WHERE person=? AND sessionId=?',personId,sessionId)
+  check(row,'未找到本人对应的训练取消通知',404)
+  const readAt=row.readAt||dateCN()
+  if(!row.readAt)s.run('UPDATE training_cancellation_notices SET readAt=? WHERE person=? AND sessionId=?',readAt,personId,sessionId)
+  return {sessionId,readAt}
+}
+function finishTraining(s,input,t){
+  permit(input.role===lead&&canManage(s,lead,t))
+  const attach=input.action==='training.attachProof'
+  if(attach)check(t.completed&&t.teacher,'仅已完成且有教练签到记录的训练可补交凭证',409)
+  else check(!t.completed,'本场训练已完成',409)
+  const coach=t.coachId&&library(s).coaches.find(c=>c.id===t.coachId)
+  if(t.coachId){
+    check(coach,'未找到本场教练档案',404)
+    if(!attach)ensureOpen(s,t.coachId,t.date.slice(0,7))
+  }
+  if(coach||t.teachingUnit){
+    require('./coach-proof').save(s,{kind:'training',id:t.id,proof:input.coachProof,
+      expectedName:coach?.name,teachingUnit:t.teachingUnit})
+  }else check(!input.coachProof,'本场未安排授课，无需提交教练打卡凭证')
+  // 历史场次只补照片，已签课时与当时费率（含已月结的数据）保持原样。
+  if(attach)return
+  const at=dateCN()
+  if(coach&&!t.teacher)s.run("INSERT INTO training_sign VALUES(?,?,'teacher',?,?,?,?)",
+    t.id,t.coachId,at,input.role,t.hours,coach.rate)
+  if(t.id===1)s.run('UPDATE training SET teacher=1,completed=1 WHERE id=1')
+  else s.run('UPDATE training_sessions SET completed=? WHERE id=?',at,t.id)
+}
 function sessionAction(s,input,personId){
   const {role,action,sessionId=1}=input
-  const t=sessions(s).find(r=>r.id===sessionId)
-  check(t,'未找到训练场次',404)
-  const management=canManage(role,t)
+  if(action==='training.cancel'){
+    permit(role===lead)
+    check(Number.isSafeInteger(input.sessionId)&&input.sessionId>0,'请选择要取消的训练场次')
+  }
+  const row=sessionRows(s).find(r=>r.id===sessionId)
+  check(row,'未找到训练场次',404)
+  check(!row.cancelledAt,'本场训练已取消',409)
+  const [t]=sessions(s,[row])
+  if(action==='training.cancel')return cancelTraining(s,t)
+  const management=canManage(s,role,t)
   if(action==='training.cost'){
     permit(management)
     return cost(s,t.id,input)
   }
-  check(!t.completed,'本场训练已完成',409)
-  if(action==='notify'||action==='training.notify'){
+  if(action==='complete'||action==='training.complete'||action==='training.attachProof'){
+    finishTraining(s,input,t)
+  }else if(action==='notify'||action==='training.notify'){
     permit(management)
+    check(!t.completed,'本场训练已完成',409)
     if(t.id===1)s.run('UPDATE training SET notified=1 WHERE id=1')
     else s.run('UPDATE training_sessions SET notified=COALESCE(notified,?) WHERE id=?',dateCN(),t.id)
   }else{
+    const manual=action==='training.record'
+    const leading=role===lead&&management&&personId===lead
+    permit(manual?role===admin&&input.type==='member':action==='checkin'&&(role===member||leading))
+    check(!t.completed,'本场训练已完成',409)
     check(t.notified,'请先发送模拟站内训练通知')
-    if(action==='complete'||action==='training.complete'){
-      permit(management)
-      check(t.teacher&&t.attendances>0,'请先完成会员和教师签到')
-      ensureOpen(s,t.coachId,t.date.slice(0,7))
-      if(t.id===1)s.run('UPDATE training SET completed=1 WHERE id=1')
-      else s.run('UPDATE training_sessions SET completed=? WHERE id=?',dateCN(),t.id)
-    }else{
-      const manual=action==='training.record'
-      permit(manual?role===admin:action==='checkin'&&(role===member||role===teacher))
-      const type=manual?input.type:role===teacher?'teacher':'member'
-      const person=manual?input.person:role===member?personId:role
-      if(role===member)permit((!Object.hasOwn(input,'person')||input.person===person)&&
-        (!Object.hasOwn(input,'personId')||input.personId===person))
-      check(['teacher','member'].includes(type),'请选择签到身份')
-      const staff=type==='teacher'
-      permit(staff?person===t.coachId:t.roster.includes(person))
-      if(t.id===1&&manual)permit(person===(staff?teacher:member))
-      const rate=staff?library(s).coaches.find(c=>c.id===person).rate:null
-      if(staff)ensureOpen(s,person,t.date.slice(0,7))
-      s.run('INSERT OR IGNORE INTO training_sign VALUES(?,?,?,?,?,?,?)',t.id,person,type,dateCN(),role,
-        staff?t.hours:null,rate)
-      // The original flag represents M001 only. All counts use training_sign.
-      if(t.id===1&&(staff||person===member))
-        s.run(staff?'UPDATE training SET teacher=1 WHERE id=1':'UPDATE training SET member=1 WHERE id=1')
-    }
+    const person=manual?input.person:personId
+    if(!manual)permit((!Object.hasOwn(input,'person')||input.person===person)&&
+      (!Object.hasOwn(input,'personId')||input.personId===person))
+    permit(leading||t.roster.includes(person))
+    if(t.id===1&&manual)permit(person===member)
+    s.run("INSERT OR IGNORE INTO training_sign VALUES(?,?,'member',?,?,NULL,NULL)",t.id,person,dateCN(),role)
+    // The original flag represents M001 only. All counts use training_sign.
+    if(t.id===1&&person===member)s.run('UPDATE training SET member=1 WHERE id=1')
   }
   const result=t.id===1?s.training():sessions(s).find(r=>r.id===t.id)
   if(role===member&&action==='checkin')result.member=true
@@ -388,9 +512,10 @@ function act(s,input,personId=input.role){
     case 'training.review':return review(s,input)
     case 'training.schedule':return schedule(s,input)
     case 'training.confirm':return confirm(s,input)
-    case 'training.cost':case 'training.notify':case 'training.complete':case 'training.record':
+    case 'training.ackCancellation':return acknowledgeCancellation(s,input,personId)
+    case 'training.cost':case 'training.notify':case 'training.complete':case 'training.attachProof':case 'training.record':case 'training.cancel':
     case 'notify':case 'complete':case 'checkin':return sessionAction(s,input,personId)
     default:check(false,'未识别的训练操作')
   }
 }
-module.exports={init,reset,info,act}
+module.exports={init,reset,info,act,library}

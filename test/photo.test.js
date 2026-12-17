@@ -10,6 +10,7 @@ for(const k of ['URL','NAME','KEY'])delete process.env['YL_MODEL_'+k]
 const jpeg=n=>'data:image/jpeg;base64,'+Buffer.concat([Buffer.from('ffd8ffc0001108001000100301110002110103110','hex'),Buffer.alloc(120,n),Buffer.from('ffd9','hex')]).toString('base64')
 function setup(t){
   const s=openStore(':memory:')
+  s.seed.role_assignment.find(r=>r.person_id==='M002').club_id='C06'
   t.after(()=>s.db.close())
   t.mock.timers.enable({apis:['Date'],now:Date.parse(today+'T02:00:00Z')})
   return {s,act:(action,data={},role='M002')=>perform(s,{role,action,...data})}

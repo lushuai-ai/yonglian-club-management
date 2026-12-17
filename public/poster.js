@@ -1,7 +1,7 @@
 // Type remains on a local layer so names, dates and locations stay editable and legible.
 export async function poster(ctx,{content,$,val,say},id){
   const {data,act,esc,role}=ctx
-  const order=data.events.find(e=>e.id===id)
+  const order=data.events.find(e=>e.id===id)||data.otherActivities?.find(e=>e.id===id)
   if(!order)throw Error('请先打开一张活动单')
   const club=data.clubs.find(c=>c.id===order.clubId)?.name||'永联文体俱乐部'
   const input=(name,label,text,max)=>`<label>${label}<input name="${name}" maxlength="${max}" value="${esc(text)}"></label>`
