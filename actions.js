@@ -186,6 +186,9 @@ function perform(s,input,principal){
   const {action,role}=input
   check(typeof action==='string' && typeof role==='string' && Object.hasOwn(permissions,role),'请检查操作或演示身份',403)
   const personId=input.demoMember==null?role:directory.demoPerson(s,role,input.demoMember)
+  if(action.startsWith('voice.'))return require('./voice').act(s,input,personId)
+  if(action.startsWith('photo.'))return require('./photo').act(s,input)
+  if(['coach.home','coach.swing'].includes(action))return require('./coach').act(s,input)
   if(action==='notice.parse'){
     const club=directory.requireClub(s,role,input.clubId)
     const text=input.text===undefined?require('./notice-reader').readFiles(input.files):lineText(input.text,80000)

@@ -73,6 +73,8 @@ const stateTag = status => {
     status==='已驳回' ? 'bad' : 'muted'
   return `<span class="yd-tag yd-${tone}">${status}</span>`
 }
+// 照片报备没有预算和审批，单独标出来，方便总部识别补报的小活动。
+const eventTag = (e,status=e.status) => e.photoReport?'<span class="yd-tag yd-photo">照片报备</span>':stateTag(status)
 const sourceTag = demo => `<span class="yd-tag ${demo?'yd-demo':'yd-muted'}">${demo?'演示数据':'台账导入'}</span>`
 const nothing = text => `<div class="yd-empty">${icon('note',27)}${text}</div>`
 const compare = (a,b) => b[1]-a[1] || a[0].localeCompare(b[0],'zh-CN')
@@ -286,7 +288,7 @@ function dashboard(vm) {
         ${panelHead('已结束活动','calendar','活动台账')}
         <div class="yd-lines">${annual.slice(0,4).map(e=>`<button data-open="event" data-id="${esc(e.id)}">
           <i></i><span title="${esc(e.name)}">${esc(e.name)}</span>
-          ${stateTag(ledgerStatus(e))}
+          ${eventTag(e,ledgerStatus(e))}
         </button>`).join('')||nothing('暂无活动')}</div>
       </section>
       <section class="yd-panel yd-honors">${honorPanel(vm)}</section>
@@ -298,10 +300,10 @@ function dashboard(vm) {
 
 function reviewPanel(vm,view) {
   const {events,pending,official,ctx:{esc,money}}=vm
-  const lists=[pending,events.filter(e=>!needsReview(e))]
+  const lists=[pending,events.filter(e=>!e.photoReport&&!needsReview(e))]
   const tabs=reviewTypes.map((name,index)=>[String(index),`${name} ${lists[index].length}`])
   const rows=lists[view.filter].map(e=>`<button class="yd-order" data-open="event" data-id="${esc(e.id)}">
-    <div><b>${esc(e.name)}</b>${isCounted(e)?'<span class="yd-tag yd-ok">已通过</span>':stateTag(e.status)}</div>
+    <div><b>${esc(e.name)}</b>${isCounted(e)?'<span class="yd-tag yd-ok">已通过</span>':eventTag(e)}</div>
     <p>${esc(e.id)}　${esc(e.clubName)} · ${esc(e.date)}</p>
     <div>${sourceTag(true)}<span>申请预算 ¥${money(e.budget)}</span>
       <strong>${needsReview(e)?'去审核':'查看原单'} ${icon('right',16)}</strong></div>
@@ -373,12 +375,12 @@ function eventPanel(vm,view) {
     esc(category)+'<br>'+esc(q.supplier||'供应商未填'),
     (q.price??unitPrice)==null?'待询价':'¥'+money(q.price??unitPrice)+' × '+esc(quantity)+esc(q.unit||unit||'')
   ]))):''
-  return `<div class="yd-intro">${sourceTag(true)}　${esc(e.id)}　${stateTag(a?ledgerStatus(e):e.status)}<h2>${esc(e.name)}</h2>
+  return `<div class="yd-intro">${sourceTag(true)}　${esc(e.id)}　${eventTag(e,a?ledgerStatus(e):e.status)}<h2>${esc(e.name)}</h2>
     ${esc(e.clubName)} · ${esc(e.date)}${e.reference?`　参考 ${esc(e.reference)}`:''}</div>
     <div class="yd-event-grid${reviewable?' yd-to-review':''}"><div>
-      ${meta}${financial}
+      ${e.photoReport?'':meta+financial}
       ${vm.settlement.some(r=>r.id===e.id)?`<button class="yd-textbtn" data-open="settle" data-id="${esc(e.id)}">办理结算 ›</button>`:''}
-      ${block('预算明细（元）',applicationBudget(vm.ctx,e))}
+      ${e.photoReport?'':block('预算明细（元）',applicationBudget(vm.ctx,e))}
       ${references}${eventInfo(vm.ctx,e,true)}
       <button class="yd-textbtn" data-module="poster" data-id="${esc(e.id)}">设计宣传海报 ${icon('right',14)}</button>
       ${e.purpose?block('活动目的',`<p class="yd-pre">${esc(e.purpose)}</p>`):''}

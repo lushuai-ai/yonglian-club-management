@@ -1,0 +1,12 @@
+.guide{display:none;position:fixed;z-index:4;right:max(8px,calc(50vw - 532px));bottom:calc(66px + env(safe-area-inset-bottom));align-items:flex-end;color:#17302c;text-decoration:none;-webkit-tap-highlight-color:transparent}
+body:has(.mc-member[data-page=home]) .guide{display:flex}
+.guide img{width:104px;height:102px;display:block;filter:drop-shadow(0 6px 8px #1f3a3438);transform-origin:50% 90%;animation:guide-wave 2.8s ease-in-out infinite}
+.guide p{position:relative;margin:0 -4px 46px 0;padding:11px 15px;border-radius:19px 19px 5px 19px;background:#fff;box-shadow:0 6px 22px #1f3a3430;font:650 16px/1.4 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;white-space:pre-line;transition:opacity .2s,transform .2s}
+.guide p.turn{animation:guide-say .35s cubic-bezier(.2,.9,.3,1)}
+.guide.small p{opacity:0;transform:translateX(20px) scale(.9);pointer-events:none}
+.guide.small{pointer-events:none}.guide img{pointer-events:auto}
+.guide:focus-visible{outline:3px solid #f08a3c;outline-offset:2px;border-radius:20px}
+@media(min-width:720px){.guide{bottom:18px}.guide img{width:132px;height:129px}.guide p{margin-bottom:62px;font-size:17px}}
+@keyframes guide-wave{0%,100%{transform:rotate(-2deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+@keyframes guide-say{from{opacity:0;transform:translateY(8px) scale(.94)}}
+@media(prefers-reduced-motion:reduce){.guide *{animation:none!important;transition:none!important}}

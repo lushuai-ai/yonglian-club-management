@@ -149,4 +149,4 @@ function attachment(s,input){
   check(file,'未找到本单附件',404)
   return {image:prefix+Buffer.from(file.image).toString('base64')}
 }
-module.exports={init,applyForm,outreachFields,actualTotal,applySettlement,attachment,jpeg}
+module.exports={init,applyForm,outreachFields,actualTotal,applySettlement,attachment,jpeg,saveFiles}

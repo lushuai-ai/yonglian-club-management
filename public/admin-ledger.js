@@ -156,7 +156,7 @@ function results(vm,rows,{facts,icon,nothing,stateTag}){
       e.teachingHours!=null&&e.teachingHours+' 课时',e.lecturers,e.location,
       members(e)!=null&&(joint(e)?'全场 ':'')+members(e)+' 人参与',cost(e)!=null&&'已结算 ¥'+money(cost(e))].filter(Boolean)
     return `<button class="yd-order" data-open="event" data-id="${esc(e.id)}">
-      <div><b>${esc(e.name)}</b>${stateTag(ledgerStatus(e))}</div>
+      <div><b>${esc(e.name)}</b>${e.photoReport?'<span class="yd-tag yd-photo">照片报备</span>':''}${stateTag(ledgerStatus(e))}</div>
       <p>${esc(dates(e))}${e.isTeachingRecord&&!e.start_date?' · 跨月汇总':''}　${joint(e)?'<span class="ya-joint">联合活动</span> ':''}${esc(teams(clubs,e))}</p>
       <div><span>${esc([e.id,...details].join(' · '))}</span><strong>查看详情 ${icon('right',16)}</strong></div>
       ${awardLine(e,esc,icon)}
