@@ -1,6 +1,7 @@
 // 会员首页右下角的小教练。轮换几句引导词，点一下进小教练页。
 // 往下翻活动时收成头像，不挡卡片；停在页面顶部才展开。
 import {reminders} from './member.js'
+import {saved,picture} from './ai-style.js'
 let box,ctx,lines=[],at=0
 function words(){
   const day=ms=>new Date(ms+8*3600000).toISOString().slice(0,10),now=Date.now()
@@ -25,6 +26,7 @@ export function mountGuide(next){
   ctx=next
   if(!box)build()
   box.href='/ai.html?role=M001'+(ctx.personId==='M001'?'':'&member='+encodeURIComponent(ctx.personId))
+  box.querySelector('img').src=picture(saved(ctx.personId)||'tennis','hello')
   const fresh=words()
   if(fresh.join()!==lines.join()){lines=fresh;at=0;show()}
 }

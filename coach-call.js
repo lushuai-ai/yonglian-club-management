@@ -77,7 +77,7 @@ function upgrade(s,req,socket){
   const limit=setTimeout(()=>end('聊了十分钟，先歇一会儿'),MAX)
   const timer=setInterval(()=>{if(Date.now()-last>IDLE)end('一会儿没说话，先挂了')},5000)
   const session=(past='')=>({type:'session.update',session:{modalities:['text','audio'],input_audio_format:'pcm',output_audio_format:'mp3',
-    ...(process.env.YL_CALL_VOICE?{voice:process.env.YL_CALL_VOICE}:{}),input_audio_transcription:{model:'qwen-audio-3.1-asr-flash'},
+    voice:process.env.YL_CALL_VOICE||coach.voice(url.searchParams.get('style')),input_audio_transcription:{model:'qwen-audio-3.1-asr-flash'},
     turn_detection:{type:'server_vad',threshold:0.5,silence_duration_ms:700},
     tools:require('./model').settings(s)?tools:tools.filter(x=>x.name!=='open_camera'),tool_choice:'auto',
     instructions:coach.persona()+'\n今天是 '+dateCN().slice(0,10)+'。听不清就请他再说一遍。'+past}})

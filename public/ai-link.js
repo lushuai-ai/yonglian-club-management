@@ -1,6 +1,6 @@
 // AI 接口的唯一入口。页面只认下面这套约定，不关心后面接的是谁。
 //
-// createLink({role,member,act,emit,past}) 返回（past() 是最近的对话 [['you'|'ai',文字]]，重新接通时交给 AI）：
+// createLink({role,member,act,emit,past,style}) 返回（style() 是会员挑的小教练，决定用哪个声音；past() 是最近的对话 [['you'|'ai',文字]]，重新接通时交给 AI）：
 //   start({mic})   接通。mic=true 是语音通话，false 只打字。失败就抛错，错误文字会显示给会员
 //   text(字)       会员打字，或页面告诉 AI 刚发生了什么（第二个参数 quiet=true）
 //   interrupt()    会员点了小教练，马上停嘴

@@ -47,6 +47,10 @@ async function ask(s,system,content,max){
   }catch(e){fail(e.name==='TimeoutError'?'等太久了，请再试一次':'教练暂时没连上，请再试一次',502)}
 }
 const card=()=>Object.entries(tips).map(([ball,rows])=>'【'+ball+'】\n'+rows.map(([a,ask,why,drill])=>`${a}｜先问：${ask}｜原因和改法：${why}｜练法：${drill}`).join('\n')).join('\n')
+// 会员挑的小教练只换衣服和声音，教的内容和说法都一样。
+// 实时语音自带的音色，可用 YL_CALL_VOICE 统一换掉。
+const voices={tennis:'longanqian',badminton:'longpaopao_v3.6',pingpong:'longjielidou_v3.6',basketball:'longanlufeng'}
+const known=style=>Object.hasOwn(voices,style)?style:'tennis'
 const persona=()=>`你是俱乐部的 AI 球类教练，会教网球、羽毛球、乒乓球、篮球，像一位耐心的老教练当面聊天。说口语，不用列表和符号，每次最多三句，总共不超过 60 个字。
 
 怎么聊：
@@ -93,4 +97,4 @@ async function act(s,input){
   if(input.action==='coach.swing')return swing(s,input.image)
   fail('未知的教练操作')
 }
-module.exports={init,act,persona,tips}
+module.exports={init,act,persona,tips,voice:style=>voices[known(style)]}
