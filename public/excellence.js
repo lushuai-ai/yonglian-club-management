@@ -3,7 +3,7 @@ const trophy=`<svg viewBox="0 0 36 36" aria-hidden="true" width="36" height="36"
   <path d="M9 5h18v6q0 9-9 12-9-3-9-12z" fill="#fff3cf"/>
   <path fill="currentColor" stroke="none" d="m18 8 1.6 3.3 3.6.5-2.6 2.6.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.6-2.6 3.6-.5z"/>
 </svg>`
-const labels={activity:'活动到场',training:'训练签到',daily:'每日打卡'}
+const labels={activity:'活动到场',training:'训练签到',daily:'历史打卡'}
 const searchable=value=>String(value).normalize('NFKC').trim().toLowerCase()
 const num=n=>n.toLocaleString('zh-CN')
 export async function openExcellence(ctx){
@@ -83,7 +83,7 @@ export async function openExcellence(ctx){
     $('.yxm-rules').innerHTML=`<b>积分规则</b>
       <span>活动到场 <strong>+${num(rules.activity)}</strong> / 场</span>
       <span>训练签到 <strong>+${num(rules.training)}</strong> / 场</span>
-      <span>每日打卡 <strong>+${num(rules.daily)}</strong> / 天</span>
+      <span>旧版打卡积分保留</span>
       <small>活动结束后由负责人确认到场。积分供参考，评优由管理员决定。</small>`
     const term=searchable(search.value)
     const subset=rows.filter(r=>(!select.value||r.clubIds.includes(select.value))&&

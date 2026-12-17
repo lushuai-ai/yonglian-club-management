@@ -1,4 +1,4 @@
-const labels={activity:'活动',training:'训练',daily:'每日签到'}
+const labels={activity:'活动',training:'训练',daily:'历史打卡'}
 const targetKey=r=>`${r.kind}:${r.id}`
 const count=n=>n.toLocaleString('zh-CN')
 const paths={
@@ -88,7 +88,7 @@ export function openAttendanceLog(ctx){
       return `<optgroup label="${labels[kind]}">${list.map(r=>option(targetKey(r),`${r.title} · ${r.date}${r.time?' '+r.time:''} · ${clubName(r.clubId)}${r.isSample?'（体验场）':''}`)).join('')}</optgroup>`
     })
     target.innerHTML=option('','全部类型和场次')+option('activity','全部活动')+option('training','全部训练')+
-      (club.value?'':option('daily','每日签到'))+groups.join('')
+      (club.value?'':option('daily','历史打卡'))+groups.join('')
     if([...target.options].some(o=>o.value===current))target.value=current
   }
   function load(data){
@@ -122,14 +122,14 @@ export function openAttendanceLog(ctx){
   function details(list){
     return table(['会员','所属俱乐部','活动或训练','签到时间（北京）','场次地点','定位来源','状态'],list.map(r=>[
       personCell(r),esc(clubName(r.clubId)),
-      r.kind==='daily'?'<span class="al-badge al-daily">每日签到</span>':
+      r.kind==='daily'?'<span class="al-badge al-daily">历史打卡</span>':
         `<strong>${esc(r.title)}</strong><small><span class="al-badge al-${r.kind}">${r.isSample?'活动 · 体验场':labels[r.kind]}</span> ${esc(r.date)} ${esc(options.get(targetKey(r))?.time)}</small>`,
       esc(r.at||'未记录'),esc(r.place||'—'),esc(r.source),
       `<span class="al-badge ${r.valid?'al-training':'al-revoked'}">${r.valid?'有效':'已撤销'}</span>`
     ]))
   }
   function members(list){
-    return table(['会员','参与俱乐部','活动次数','训练次数','每日签到','操作'],list.map(p=>[
+    return table(['会员','参与俱乐部','活动次数','训练次数','历史打卡','操作'],list.map(p=>[
       personCell(p),esc([...p.clubs].map(clubName).join('、')||'—'),
       `<b>${p.activity}</b>${p.samples?`<small>含体验场 ${p.samples} 次</small>`:''}`,
       `<b>${p.training}</b>`,`<b>${p.daily}</b>`,
@@ -145,7 +145,7 @@ export function openAttendanceLog(ctx){
     q('.al-metrics').innerHTML=metric('people','签到会员',all.people.length,'人','跨会按编号去重')+
       metric('activity','活动签到',all.activity,'人次',`含体验场 ${count(all.samples)} 人次`)+
       metric('training','训练签到',all.training,'人次','仅统计会员签到')+
-      metric('daily','每日签到',all.daily,'人次',club.value?'每日签到不归属俱乐部':'不计活动或训练')
+      metric('daily','历史打卡',all.daily,'人次','仅保留旧版记录')
     const detail=view==='details'
     chip.hidden=!person
     chip.textContent=person?`${rows.find(r=>r.person===person)?.name||person} ×`:''
