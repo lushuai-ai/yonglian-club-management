@@ -126,7 +126,7 @@ export function settlementExtras(bill,field,area){
     ${area('recap','活动复盘',bill.recap,3,1000,'为后续复刻保留经验')}
   </details>`
 }
-async function thumbnail(file){
+export async function thumbnail(file){
   if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>8*1024*1024) throw Error('请选择 8 MB 以内的 JPG、PNG 或 WebP 图片')
   const bmp=await createImageBitmap(file)
   try{
