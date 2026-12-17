@@ -1,0 +1,80 @@
+'use strict'
+const http=require('node:http')
+const path=require('node:path')
+const fs=require('node:fs')
+const {openStore}=require('./store')
+const {snapshot}=require('./state')
+const root=path.join(__dirname,'public')
+const dbDefault=path.join(__dirname,'.demo','clubs.sqlite')
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'}
+function createApp({dbPath=dbDefault}={}) {
+  const store=openStore(dbPath)
+  const server=http.createServer(async(req,res)=>{
+    const send=(status,body,type='application/json')=>{
+      res.writeHead(status,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"})
+      res.end(type==='application/json'?JSON.stringify(body):body)
+    }
+    try{
+      const host=req.headers.host
+      if(!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host||''))return send(403,{error:'仅允许本机访问'})
+      const url=new URL(req.url,'http://'+host)
+      if(req.method==='GET'){
+        if(url.pathname==='/member-template.xlsx') {
+          const file=path.join(__dirname,'..','准备材料','会员导入模板.xlsx')
+          if(!fs.existsSync(file))return send(404,{error:'缺少本地会员导入模板'})
+          res.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent('会员导入模板.xlsx'),'Cache-Control':'no-store'})
+          return res.end(fs.readFileSync(file))
+        }
+        if(url.pathname==='/api/revision')return send(200,{revision:store.revision()})
+        if(url.pathname==='/api/state'){
+          const role=url.searchParams.get('role')
+          if(role!==null&&!Object.hasOwn(store.roles,role))return send(403,{error:'请选择有效的演示身份'})
+          return send(200,{...snapshot(store,role,url.searchParams.get('member')),revision:store.revision()})
+        }
+        const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
+        if(/^[a-zA-Z0-9_-]+\.(js|css|html|svg)$/.test(name) && fs.existsSync(path.join(root,name))){
+          return send(200,fs.readFileSync(path.join(root,name)),types[path.extname(name)])
+        }
+      }
+      if(req.method==='POST' && url.pathname==='/api/act'){
+        if(req.headers.origin && req.headers.origin!=='http://'+host)return send(403,{error:'请求来自其他站点'})
+        if(!/^application\/json\b/i.test(req.headers['content-type']||''))return send(415,{error:'需要 JSON 请求'})
+        let bytes=0,items=[]
+        for await(const chunk of req){
+          bytes+=chunk.length
+          if(bytes>3000000)return send(413,{error:'内容过长，请减小附件尺寸'})
+          items.push(chunk)
+        }
+        let input
+        try{input=JSON.parse(Buffer.concat(items).toString())}catch{return send(400,{error:'请求格式错误'})}
+        if(!input || typeof input!=='object' || !Object.hasOwn(store.roles,input.role))return send(403,{error:'请先选择演示身份'})
+        if(input.action==='reset' && input.role==='M004' && input.confirm==='RESET'){
+          store.transaction(store.reset)
+          return send(200,{ok:true})
+        }
+        const result=await require('./actions').perform(store,input)
+        return send(200,result||{ok:true})
+      }
+      send(404,{error:'页面不存在'})
+    }catch(e){
+      if(e.status)return send(e.status,{error:e.message})
+      console.error('服务请求异常',e.code||e.name)
+      send(500,{error:'本机服务异常，请刷新重试'})
+    }
+  })
+  server.once('close',()=>store.db.close())
+  return server
+}
+if(require.main===module){
+  if(process.argv.includes('--reset')){
+    const s=openStore(dbDefault)
+    s.transaction(s.reset);s.db.close()
+    console.log('本地演示样本已恢复，请刷新页面。')
+  }else{
+    const app=createApp()
+    const port=Number(process.env.DEMO_PORT||3210)
+    app.listen(port,'127.0.0.1',()=>console.log('永联文体俱乐部  http://127.0.0.1:'+port+'/'))
+  }
+}
+module.exports={createApp}

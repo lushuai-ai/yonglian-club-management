@@ -1,0 +1,72 @@
+dialog.ve-editor{
+  --ve-border:#e6e9ef;--ve-sub:#58657b;
+  width:min(1200px,96vw);max-width:100vw;max-height:94dvh;margin:auto;
+  border:0;border-radius:20px;padding:0;box-shadow:0 24px 90px #17274133;
+  color:#1b2a42;background:white;overflow:hidden;font-size:14px;line-height:1.5;
+  font-variant-numeric:tabular-nums
+}
+dialog.ve-editor[open]{display:flex;flex-direction:column}
+dialog.ve-editor::backdrop{background:#11203f69;backdrop-filter:blur(4px)}
+.ve-editor header,.ve-editor footer,.ve-editor .ve-tools{padding:14px 22px;flex:none}
+.ve-editor header,.ve-editor .ve-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ve-editor header{border-bottom:1px solid var(--ve-border);justify-content:space-between}
+.ve-editor h2{font-size:19px;line-height:1.4;margin:0 0 3px}
+.ve-editor small,.ve-editor p{color:var(--ve-sub);font-size:13px}
+.ve-editor p{margin:8px 0}
+.ve-editor button,.ve-editor input,.ve-editor select{border:1px solid var(--ve-border);padding:7px 11px;border-radius:9px;background:white}
+.ve-editor button{font-size:13px;font-weight:600}
+.ve-editor button:hover:not(:disabled){border-color:#fa692f}
+.ve-editor [data-close]{font-size:21px;border-radius:50%;padding:0;width:35px;height:35px}
+.ve-editor [data-mode][aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.ve-editor [data-review]{margin-left:auto;color:#a33c0f}
+.ve-editor [data-status="0"]{background:#dbf7ee;color:#00684e}
+.ve-editor [data-status="1"]{background:#ffebe7;color:#b33422}
+.ve-editor [data-status="2"]{background:#fff2cf;color:#8c5707}
+.ve-editor [data-status="3"]{background:#e4e7f7;color:#444383}
+.ve-editor summary{cursor:pointer;font-size:13px;color:#aa3e0c;font-weight:600;width:fit-content}
+.ve-editor form.ve-line{margin-top:10px;align-items:end}
+.ve-editor form label{display:flex;flex-direction:column;gap:4px;flex:1 1 85px;max-width:200px;font-size:12px;color:var(--ve-sub)}
+.ve-editor input,.ve-editor select{min-width:0;width:100%;height:36px;font-size:13px;color:#1b2a42;padding:6px}
+.ve-editor .ve-grid{
+  overflow:auto;overscroll-behavior:contain;isolation:isolate;min-height:100px;padding:0 16px 8px;
+  background:#fafbfc;border-block:1px solid var(--ve-border);scroll-padding:50px 0 0 120px
+}
+.ve-editor .ve-grid p{padding:16px;text-align:center}
+.ve-editor table{border-collapse:separate;border-spacing:0;width:100%;text-align:center;line-height:1.4}
+.ve-editor td,.ve-editor th{min-width:78px;padding:2px;max-width:180px;overflow-wrap:anywhere}
+.ve-editor th{position:sticky;left:0;z-index:1;background:#fafbfc;min-width:110px}
+.ve-editor thead th{top:0;left:auto;z-index:2;min-width:78px;padding-block:6px}
+.ve-editor thead th:first-child{left:0;z-index:3}
+.ve-editor table button{width:100%;padding:6px 4px;border-radius:6px}
+.ve-editor th button{border-color:transparent;background:#edf0f5}
+.ve-editor [data-cell]{min-height:34px;border-color:transparent}
+.ve-editor [data-cell][data-status="-1"]{background:#eff2f6;color:#68768c;font-weight:400}
+.ve-editor [data-cell] small{display:block;font-size:11px;color:inherit}
+.ve-editor .ve-count{color:#995310;font-weight:600}
+.ve-editor footer{border-top:1px solid var(--ve-border)}
+.ve-editor footer label{font-size:13px}
+.ve-editor footer [name=checkedAt]{width:218px;margin-right:8px}
+.ve-editor .ve-warning{color:#ad2d1c;font-size:13px;margin-block:8px}
+.ve-editor .ve-confirm{display:flex;align-items:center;gap:6px;cursor:pointer;flex:1 1 380px}
+.ve-editor .ve-confirm input{width:17px;height:17px;flex:none;accent-color:#f3601e}
+.ve-editor .ve-save{border:0;background:#d74811;color:white;padding:9px 17px}
+.ve-editor [data-clear]{white-space:nowrap}
+.ve-editor .ve-save:disabled{background:#e9edf4;color:#647186}
+@media(max-width:640px),(max-height:600px){
+  dialog.ve-editor{width:100%;height:100dvh;max-height:100dvh;border-radius:0;overflow:auto}
+  .ve-editor header,.ve-editor footer,.ve-editor .ve-tools{padding:9px 12px}
+  .ve-editor h2{font-size:16px}
+  .ve-editor .ve-line{gap:5px}
+  .ve-editor button{padding:7px 9px}
+  .ve-editor [data-review]{margin-left:0}
+  .ve-editor p,.ve-editor small{font-size:12px;line-height:1.4}
+  .ve-editor form label{max-width:none;flex-basis:95px}
+  .ve-editor .ve-grid{padding-inline:5px;min-height:180px;flex:auto;scroll-padding-left:100px}
+  .ve-editor th{min-width:92px}
+  .ve-editor td,.ve-editor thead th{min-width:72px}
+  .ve-editor table button{font-size:12px}
+  .ve-editor footer [name=checkedAt]{margin:0;width:205px}
+  .ve-editor .ve-count{font-size:12px}
+  .ve-editor .ve-save{width:100%}
+  .ve-editor form .ve-save{flex:1;width:auto;white-space:nowrap}
+}

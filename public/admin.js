@@ -1,0 +1,708 @@
+import {renderRoster} from './roster.js'
+import {walletPanel} from './budget.js'
+import {eventInfo,bindEventFiles} from './event-extra.js'
+// Annual dashboard and drill-downs all use the same immutable server snapshot.
+const strokes = {
+  dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  review:'M9 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
+  calendar:'M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3M8 3v4m8-4v4M3 10h18M8 15h3',
+  wallet:'M20 8H5.5A2.5 2.5 0 1 1 5 3h12v5M3 5v13a2 2 0 0 0 2 2h15V8M21 12h-5a2 2 0 1 0 0 4h5z',
+  training:'M3 12h4l3-8 4 16 3-8h4',
+  clubs:'M2 21h20M4 21V5l10-2v18m0-13 6 2v11M8 8h2m-2 4h2m-2 4h2',
+  users:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7m1 4a4 4 0 0 1 3 4v2',
+  honor:'M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 1h8',
+  media:'M4 7h6l9-4v16l-9-4H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M7 15l2 6h4l-2-6M21 9v4M10 7v8',
+  summary:'M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z',
+  refresh:'M20 10a8 8 0 1 0 0 5m0-11v6h-6',
+  right:'M9 6l6 6-6 6', back:'M15 6l-6 6 6 6', down:'M6 9l6 6 6-6',
+  close:'M6 6l12 12M6 18 18 6', check:'M4 12l5 5L20 6',
+  arrow:'M4 12h16m-6-6 6 6-6 6', search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 12v4m0-8v.4',
+  copy:'M8 8h13v13H8zM4 16H3V3h13v1', money:'M7 4l5 7 5-7M6 11h12M6 16h12M12 11v10',
+  note:'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4'
+}
+
+function icon(name, size=19) {
+  return `<svg class="yd-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${strokes[name]}"/></svg>`
+}
+
+const brand = `<svg aria-hidden="true" width="40" height="40" viewBox="0 0 44 44">
+  <defs><linearGradient id="yd-flame" x1="0" x2="0.7" y1="0" y2="1"><stop stop-color="#ff9940"/><stop offset="1" stop-color="#ff5122"/></linearGradient></defs>
+  <path fill="url(#yd-flame)" d="M3 11Q15 11 22 25Q27 12 42 7L26 39H16Q14 25 3 11Z"/>
+  <circle cx="21" cy="9" r="6.8" fill="#ff7629"/>
+  <path fill="#ffb343" d="M2 21Q10 25 13 39H6Q7 32 2 21Z"/>
+</svg>`
+
+// Cropped track illustration in the balance card.
+const track = `<svg class="yd-track" aria-hidden="true" viewBox="0 0 240 128" preserveAspectRatio="xMidYMid slice">
+  <defs><linearGradient id="yd-sun" x2="0" y2="1"><stop stop-color="#ffe0a1"/><stop offset="1" stop-color="#ff9847"/></linearGradient></defs>
+  <circle cx="185" cy="48" r="30" fill="url(#yd-sun)"/>
+  <path d="M0 129Q78 50 155 63T258 27V150H0" fill="#ff712d"/>
+  <path d="M255 57Q123 43 104 111T43 144" fill="none" stroke="#fa5022" stroke-width="44"/>
+  ${[0,1,2,3,4,5].map(i=>`<path d="M265 ${42+i*8}Q${138+i*11} ${28+i*6} ${85+i*10} 103T-20 ${173+i*12}" stroke="#ffe2ba" stroke-opacity=".55" stroke-width="1.2" fill="none"/>`).join('')}
+  <g stroke="#fff8dc" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="146" cy="33" r="5" fill="#fff8dc"/>
+    <path d="M120 44l10-6 10 6-12 18-13 2-13-9m37-10 7 9 13-7m-29 13 14 6-8 18" stroke-width="5" fill="none"/>
+    <path d="M138 40Q132 40 124 60L131 65 144 48Q145 43 138 40Z" fill="#fff8dc"/>
+  </g>
+</svg>`
+
+const labels = {
+  dashboard:'年度看板', review:'审核中心', calendar:'活动台账', wallet:'年度预算',
+  training:'训练记录', clubs:'俱乐部', users:'俱乐部与会员', honor:'荣誉记录', media:'宣传报道',
+  summary:'AI 年度总结', event:'活动原单', info:'数据说明'
+}
+const reviewTypes = ['待审批','结算待审','全部申请']
+const chartTypes = {sessions:['训练次数','次'],hours:['训练课时','课时'],attendances:['参训人次','人次']}
+const count = n => n == null ? '未填' : n.toLocaleString('zh-CN')
+const rowSource = row => row.source_sheet ? `${row.source_sheet}${row.source_row ? ` · 第 ${row.source_row} 行` : ''}` : '台账导入'
+const isCounted = e => !['待审批','已驳回'].includes(e.status)
+const needsReview = e => reviewTypes.slice(0,2).includes(e.status)
+const stateTag = status => {
+  const tone = needsReview({status}) || status==='待结算' ? 'hot' :
+    ['报名中','已结算','已报名'].includes(status) ? 'ok' :
+    ['已驳回','结算退回'].includes(status) ? 'bad' : 'muted'
+  return `<span class="yd-tag yd-${tone}">${status}</span>`
+}
+const sourceTag = demo => `<span class="yd-tag ${demo?'yd-demo':'yd-muted'}">${demo?'演示数据':'台账导入'}</span>`
+const nothing = text => `<div class="yd-empty">${icon('note',27)}${text}</div>`
+const compare = (a,b) => b[1]-a[1] || a[0].localeCompare(b[0],'zh-CN')
+function groupCount(rows,key) {
+  const groups = new Map()
+  for (const r of rows) {
+    const name = r[key] || '未分级'
+    groups.set(name, (groups.get(name)||0) + 1)
+  }
+  return [...groups].sort(compare)
+}
+function table(headers, rows, empty='当前范围暂无记录') {
+  if (!rows.length) return nothing(empty)
+  return `<div class="yd-scroll"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+function block(title, contents) {
+  return `<section class="yd-block"><h3>${title}</h3>${contents}</section>`
+}
+function panelHead(title, open, caption='明细') {
+  return `<header class="yd-panel-title"><h2>${title}</h2><button class="yd-link" data-open="${open}">${caption}${icon('right',15)}</button></header>`
+}
+function facts(pairs) {
+  return `<dl class="yd-facts">${pairs.map(([key,value])=>`<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')}</dl>`
+}
+function segments(options, prop, active) {
+  return `<div class="yd-segment">${options.map(([value,title])=>`<button data-${prop}="${value}" aria-pressed="${value===active}">${title}</button>`).join('')}</div>`
+}
+function search(phrase) {
+  return `<label class="yd-search">${icon('search',18)}<input type="search" placeholder="${phrase}" aria-label="${phrase}" autocomplete="off" maxlength="100"></label>`
+}
+
+function monthlyChart(stats,key) {
+  const months=stats.monthly.filter(m=>m[key]!=null && m.source!=='未填')
+  if (!months.length) return nothing('暂无训练数据')
+  const max=Math.max(...months.map(m=>m[key]),1)
+  const pow=10**Math.floor(Math.log10(max/4))
+  const step=Math.ceil(max/(4*pow))*pow
+  const values=months.map((m,i)=>({
+    ...m, x:months.length===1 ? 50 : i*100/(months.length-1), y:100-100*m[key]/(4*step)
+  }))
+
+  // Connect adjacent months only. Later, isolated sessions get their own point.
+  const parts=[]
+  for (const v of values) {
+    const prev=parts.at(-1)?.at(-1)
+    if (!prev || +prev.month+1!==+v.month) parts.push([])
+    parts.at(-1).push(v)
+  }
+  const paths=parts.map(points=>{
+    let d=`M ${points[0].x} ${points[0].y}`
+    points.slice(1).forEach((p,i)=>{
+      const middle=(points[i].x+p.x)/2
+      d+=` C ${middle} ${points[i].y}, ${middle} ${p.y}, ${p.x} ${p.y}`
+    })
+    return `<path d="${d} L ${points.at(-1).x} 100 H ${points[0].x} Z" fill="url(#yd-area)"/>
+      <path d="${d}" fill="none" stroke="#ff6a33" vector-effect="non-scaling-stroke" stroke-width="3"/>`
+  }).join('')
+  return `<div class="yd-chart">
+    ${[0,1,2,3,4].map(i=>`<div class="yd-gridline" style="bottom:${i*25}%"><span>${count(step*i)}</span></div>`).join('')}
+    <svg preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <linearGradient id="yd-area" x2="0" y2="1"><stop stop-color="#ff934f" stop-opacity=".4"/><stop offset="1" stop-color="#ffb35f" stop-opacity=".04"/></linearGradient>
+    </defs>${paths}</svg>
+    ${values.map(m=>`<button data-open="training" style="left:${m.x}%;--yd-height:${m.y}%"
+      aria-label="${m.month}月${chartTypes[key][0]} ${m[key]} ${chartTypes[key][1]}，${m.source}">
+      <i class="${m.source==='演示数据'?'is-demo':''}"><b>${count(m[key])}</b></i><span>${m.month}月</span>
+    </button>`).join('')}
+  </div>`
+}
+
+function trainingPanel(stats,key) {
+  return `${panelHead('月度训练','training','训练明细')}
+    <div class="yd-values">${Object.entries(chartTypes).map(([k,[label]])=>`<button data-chart="${k}" aria-pressed="${key===k}">
+      <span>${label}</span><strong>${count(stats[k])}</strong>
+    </button>`).join('')}<span class="yd-caption">${stats.monthly.some(m=>m.source==='演示数据')?'<i></i> 台账导入　<i></i> 演示数据':'仅展示已填月份'}</span></div>
+    ${monthlyChart(stats,key)}`
+}
+
+function honorPanel({ctx:{esc},honors,stats}) {
+  let groups=groupCount(honors,'level')
+  if(groups.length>4) {
+    const ungraded=groups.filter(g=>g[0]==='未分级')
+    const levels=groups.filter(g=>g[0]!=='未分级')
+    const cutoff=3-ungraded.length
+    const other=levels.slice(cutoff).reduce((n,g)=>n+g[1],0)
+    groups=[...levels.slice(0,cutoff),...ungraded,['其他级别',other]]
+  }
+  let offset=0
+  const slices=groups.map(([,value],i)=>{
+    const start=offset, size=value/stats.honors*100
+    offset+=size
+    return `<circle cx="60" cy="60" r="50" fill="none" stroke="var(--yd-series${i%5})" stroke-width="16" pathLength="100" stroke-dasharray="${Math.max(size-.8,.1)} 100" stroke-dashoffset="${-start}"/>`
+  }).join('')
+  return `${panelHead('荣誉分布','honor')}
+    <button class="yd-donut" data-open="honor">
+      <div class="yd-ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">${slices}</svg>
+        <strong>${count(stats.honors)}</strong><span>获奖总数</span>
+      </div>
+      <div class="yd-keys">${groups.map(([level,n],i)=>`<div><i style="background:var(--yd-series${i%5})"></i><span title="${esc(level)}">${esc(level)}</span><b>${n}</b></div>`).join('')}</div>
+    </button>`
+}
+
+function mediaPanel({ctx:{esc},publicity,stats}) {
+  const sorted=groupCount(publicity,'media')
+  const groups=sorted.slice(0,4)
+  if (sorted.length>4) groups.push(['其他媒体',sorted.slice(4).reduce((n,g)=>n+g[1],0)])
+  return `${panelHead(`宣传报道 <small>${count(stats.publicity)} 篇</small>`,'media')}
+    <div class="yd-bars">${groups.map(([name,total])=>`<button data-open="media">
+      <span title="${esc(name)}">${esc(name)}</span>
+      <i><i style="width:${total/sorted[0][1]*100}%"></i></i><b>${total}</b>
+    </button>`).join('')}</div>`
+}
+
+function budgetPanel(vm) {
+  const {club,clubs,ctx:{money,esc}}=vm
+  return `<header class="yd-panel-title"><h2>俱乐部预算</h2>
+    <label class="yd-select"><select aria-label="预算所属俱乐部" data-club>
+      ${clubs.map(c=>`<option value="${esc(c.id)}" ${c.id===club.id?'selected':''}>${esc(c.name)}</option>`).join('')}
+    </select>${icon('down',15)}</label>
+  </header>
+  <button data-open="wallet" class="yd-balance">
+    ${track}
+    <span>可用余额（元）<small>${vm.official?'仅台账':'演示数据'}</small></span>
+    <strong>${money(club.available)}</strong>
+    <span class="yd-balance-link">预算明细 ${icon('arrow',16)}</span>
+  </button>
+  <button class="yd-amounts" data-open="wallet">
+    ${[['年度额度',club.limit],['当前预占',club.reserved],['已审实付',club.spent]].map(([label,n])=>`<span>${label}<strong>${money(n)}</strong></span>`).join('')}
+  </button>`
+}
+
+function sourceModel(ctx,state) {
+  const {official,focus,chart}=state
+  const {data}=ctx
+  const stats=official ? data.official : data.stats
+  const events=official ? [] : data.events
+  const clubs=official ? data.clubs.map(c=>({
+    ...c,...c.historical,
+    limit:null,available:null,reserved:null,spent:null,members:null
+  })) : data.clubs
+  const club=clubs.find(c=>c.id===focus) || clubs[0]
+  const ledger=[...events.filter(isCounted),...data.archives]
+  const pending=events.filter(e=>e.status==='待审批')
+  const settlement=events.filter(e=>e.status==='结算待审')
+  const bySource=rows=>official?rows.filter(r=>r.数据来源!=='演示数据'):rows
+  return {ctx,official,chart,stats,events,clubs,club,ledger,pending,settlement,
+    honors:bySource(data.honors),publicity:bySource(data.publicity)}
+}
+
+function dashboard(vm) {
+  const {ctx,official,stats,chart,events,ledger,pending,settlement}=vm
+  const {data,esc,money}=ctx
+  const requests=official?[]:data.trainingHub.requests?.filter(r=>r.status==='待审批')||[]
+  const tasks=pending.length+settlement.length
+  const links=pages=>pages.map(p=>`<button data-open="${p}" ${p==='dashboard'?'aria-current="page"':''}>
+    ${icon(p,20)}${labels[p]}${p==='review' && tasks?`<b>${tasks}</b>`:''}</button>`).join('')
+  const metric=(key,title,value,unit,detail,color)=>`<button data-open="${key}" style="--yd-accent:${color}">
+    <span>${icon(key,18)}${title}</span><strong>${value}${value==='未填'?'':`<em>${unit}</em>`}</strong><small>${detail}</small></button>`
+  const todo=(kind,list,title,glyph)=>`<button class="${list.length?'has-task':''}" data-open="review" data-filter="${kind}">
+    <span>${icon(glyph,19)}${title}</span><strong>${list.length}${icon('right',19)}</strong><small>${list.length?'立即处理':official?'仅台账':'暂无待办'}</small></button>`
+  return `<aside class="yd-nav">
+    <div class="yd-logo">${brand}<div>永联文体<span>俱乐部管理</span></div></div>
+    <nav aria-label="后台管理">
+      <h3>运营管理</h3>${links(['dashboard','review','calendar','wallet','training'])}
+      <button data-module="trainingReview">${icon('review',20)}训练审批${requests.length?`<b>${requests.length}</b>`:''}</button>
+      <button data-module="sessions">${icon('calendar',20)}训练排期与成本</button>
+      <button data-module="attendanceLog">${icon('check',20)}签到统计</button>
+      <button data-module="coaches">${icon('users',20)}教练库与月结</button>
+      <h3>组织与成果</h3>${links(['users','honor','media'])}
+      <button data-module="excellence">${icon('honor',20)}年度优秀会员</button>
+      <button data-module="contracts">${icon('note',20)}供应商与合同</button>
+      <button data-module="venues">${icon('clubs',20)}场馆与可约场次</button>
+      <button data-module="model">${icon('summary',20)}模型配置</button>
+    </nav>
+    <button class="yd-meta" data-open="info">${icon('info',17)}数据说明</button>
+  </aside>
+  <main class="yd-main">
+    <header class="yd-head">
+      <h1>年度看板</h1><span class="yd-year">${icon('calendar',16)} 2026 年</span>
+      ${segments([['all','含演示数据'],['official','仅台账']], 'source', official?'official':'all')}
+      <button class="yd-iconbtn" data-refresh title="刷新看板" aria-label="刷新看板">${icon('refresh')}</button>
+      <button class="yd-primary" data-open="summary">${icon('summary',18)}AI 年度总结</button>
+      ${ctx.roleButton()}
+    </header>
+    <div class="yd-board">
+      <section class="yd-panel yd-metrics" aria-label="年度概览">
+        ${metric('clubs','俱乐部',count(stats.clubs),'家',stats.clubs<33?`另 ${33-stats.clubs} 家待确认`:'台账导入','#f26325')}
+        ${metric('users','去重会员',count(stats.members),'人',stats.memberships==null?'会籍未填':`${count(stats.memberships)} 条${data.imported?'本机会籍':'演示会籍'}`,'#6765cd')}
+        ${metric('calendar','年度活动',count(stats.events),'场',`台账 ${data.archives.length}${official?'':` · 演示 ${events.filter(isCounted).length}`}`,'#129489')}
+        ${metric('wallet','年度预算',money(stats.limit),'元',official?'实付未填':`演示实付 ¥${money(stats.spent)}`,'#cb821a')}
+      </section>
+      <section class="yd-panel yd-metrics yd-tasks" aria-label="审核待办">
+        ${todo(0,pending,'活动审批','review')}
+        <button class="${requests.length?'has-task':''}" data-module="trainingReview">
+          <span>${icon('training',19)}训练审批</span><strong>${requests.length}${icon('right',19)}</strong>
+          <small>${requests.length?'立即处理':official?'仅台账':'暂无待办'}</small>
+        </button>
+        ${todo(1,settlement,'结算审核','note')}
+      </section>
+      <section class="yd-panel yd-trend">${trainingPanel(stats,chart)}</section>
+      <section class="yd-panel yd-budget">${budgetPanel(vm)}</section>
+      <section class="yd-panel yd-events">
+        ${panelHead('年度活动','calendar','全部活动')}
+        <div class="yd-lines">${ledger.slice(0,4).map(e=>`<button data-open="event" data-id="${esc(e.id)}">
+          <i></i><span title="${esc(e.name)}">${esc(e.name)}</span>
+          ${data.archives.includes(e)?sourceTag(false):stateTag(e.status)}
+        </button>`).join('')||nothing('暂无活动')}</div>
+      </section>
+      <section class="yd-panel yd-honors">${honorPanel(vm)}</section>
+      <section class="yd-panel yd-press">${mediaPanel(vm)}</section>
+    </div>
+  </main>
+  <dialog class="yd-drawer yd-full" aria-labelledby="yd-title"></dialog>`
+}
+
+function reviewPanel(vm,view) {
+  const {events,pending,settlement,official,ctx:{esc,money}}=vm
+  const lists=[pending,settlement,events]
+  const tabs=reviewTypes.map((name,index)=>[String(index),`${name} ${lists[index].length}`])
+  const rows=lists[view.filter].map(e=>`<button class="yd-order" data-open="event" data-id="${esc(e.id)}">
+    <div><b>${esc(e.name)}</b>${stateTag(e.status)}</div>
+    <p>${esc(e.id)}　${esc(e.clubName)} · ${esc(e.date)}</p>
+    <div>${sourceTag(true)}<span>申请 ¥${money(e.budget)}${e.actual==null?'':`　实付 ¥${money(e.actual)}`}</span>
+      <strong>${needsReview(e)?'去审核':'查看原单'} ${icon('right',16)}</strong></div>
+  </button>`)
+  return segments(tabs,'filter',view.filter) + (rows.join('') || nothing(official?'仅台账模式下无演示申请':'当前没有相关申请'))
+}
+
+function eventPanel(vm,view) {
+  const {ctx:{data,esc,money},stats}=vm
+  const e=vm.events.find(row=>row.id===view.id)
+  const a=data.archives.find(row=>row.id===view.id)
+  if (!e && !a) return nothing('找不到这张活动单，请刷新看板')
+  if (a) {
+    return `<div class="yd-intro">${sourceTag(false)} ${esc(a.id)}<h2>${esc(a.name)}</h2>${esc(rowSource(a))}</div>`+
+      facts([['活动日期',esc(a.date_raw||'未填')],['活动级别',esc(a.level||'未填')],['类型',esc(a.activity_type||'未填')],
+        ['申请预算（元）',money(a.budget)],['实付（元）','未填']])+
+      block('参与俱乐部',esc(clubNames(vm,a.club_ids)))+
+      '<p class="yd-muted-box">历史活动的申请预算仅供查阅，未计入演示额度的预占或实付。</p>'
+  }
+  const audit=e.status==='结算待审'
+  const reviewable=needsReview(e)
+  const diff=e.actual==null?0:e.budget-e.actual
+  const delta=diff<0?`超支 ¥${money(-diff)}`:diff>0?`回补 ¥${money(diff)}`:'实付与批复一致'
+  const paid=e.status==='已结算'
+  const current=vm.clubs.find(c=>c.id===e.clubId)?.available
+  const {signups,logs}=e
+  const statusHint=audit
+    ? `通过后${diff<0?'追加扣减':diff>0?'回补':'余额不变'}${diff?` ¥${money(Math.abs(diff))}`:''}，可用余额 ¥${money(current+diff)}。退回保留原预占。`
+    : `通过后发布至会员首页，余额保持 ¥${money(current)}。驳回将释放 ¥${money(e.budget)}。`
+  const form=`<section class="yd-decision">
+    <h3>${audit?'结算审核':'活动审批'}</h3>
+    <p${diff<0?' class="yd-danger"':''}>${statusHint}</p>
+    <label>审核意见<textarea name="note" rows="3" maxlength="1000" placeholder="${audit?'退回':'驳回'}时请填写原因"></textarea></label>
+    <div role="alert" class="yd-danger"></div>
+    <div class="yd-actions">
+      <button class="yd-negative" data-approve="false">${audit?'退回结算':'驳回申请'}</button>
+      <button class="yd-primary" data-approve="true">${audit?'结算通过':'通过并发布'}</button>
+    </div>
+  </section>`
+  const financial=e.actual==null?'':block('结算对照',`
+    <div class="yd-compare${diff<0?' yd-over':''}">
+      ${facts([['批复金额',`¥${money(e.budget)}`],['实付金额',`¥${money(e.actual)}`],[paid?'已结算':'待确认',delta]])}
+      ${e.note?`<p>${diff<0?'超支说明':'结算说明'}　${esc(e.note)}</p>`:''}
+    </div>`)
+  const trace=block('审核记录',`<ol class="yd-history">${logs.map(r=>`<li><div><b>${esc(r.action)}</b>　${esc(r.actor)}<time>${esc(r.at)}</time></div>
+    ${r.note?`<p>${esc(r.note)}</p>`:''}</li>`).join('')}</ol>`)
+  const meta=facts([['申请预算',`¥${money(e.budget)}`],['可用余额',`¥${money(current)}`],['报名名额',`${e.capacity} 人`]])
+  const quoted=e.lines.filter(l=>l.quote)
+  const references=quoted.length?block('申请时参考报价',table(['科目 / 供应商','年度合同 / 额度','单价 × 数量'],quoted.map(({category,quote:q,quantity})=>[
+    esc(category)+'<br>'+esc(q.supplier||'供应商未填'),
+    q.contract?esc(q.year+' · '+q.contract)+'<br>'+(q.limit==null?'额度未填':'¥'+money(q.limit)):esc(q.tag||'未登记'),
+    q.price==null?'待询价':'¥'+money(q.price)+' × '+esc(quantity)+esc(q.unit||'')
+  ]))):''
+  return `<div class="yd-intro">${sourceTag(true)}　${esc(e.id)}　${stateTag(e.status)}<h2>${esc(e.name)}</h2>
+    ${esc(e.clubName)} · ${esc(e.date)}${e.reference?`　参考 ${esc(e.reference)}`:''}</div>
+    <div class="yd-event-grid${reviewable?' yd-to-review':''}"><div>
+      ${meta}${financial}
+      ${block('申请明细',table(['预算科目','申请金额（元）','实付（元）'],e.lines.map(row=>[esc(row.category),money(row.amount),money(row.actual??(e.lines.length===1?e.actual:null))])))}
+      ${references}${eventInfo(vm.ctx,e,true)}
+      <button class="yd-textbtn" data-module="poster" data-id="${esc(e.id)}">设计宣传海报 ${icon('right',14)}</button>
+      ${e.purpose?block('活动目的',`<p class="yd-pre">${esc(e.purpose)}</p>`):''}
+      ${e.plan?block('活动方案',`<p class="yd-pre">${esc(e.plan)}</p>`):''}
+      ${trace}
+      ${linkedRecords(vm,e.id)}
+      ${signups.length?block('报名名单',table(['人员编号','姓名','报名状态'],signups.map(p=>[esc(p.id),esc(p.name),stateTag(p.status)]))):''}
+    </div>${reviewable?form:''}</div>`
+}
+
+const display={official:false,chart:'attendances',focus:'C21',openSummary:false}
+export function renderAdmin(root,ctx) {
+  const vm=sourceModel(ctx,display)
+  const shell=document.createElement('div')
+  const redraw=()=>renderAdmin(root,ctx)
+  const url=new URL(location.href)
+  const panel=url.searchParams.get('panel')
+  if(['users','clubs','importMembers'].includes(panel)){
+    if(panel==='importMembers'&&!history.state?.memberImport){
+      url.searchParams.set('panel','users')
+      history.replaceState(history.state,'',url)
+    }
+    display.directory??={club:url.searchParams.get('club')||'',query:'',clubQuery:'',scope:'all',page:1,nested:!!display.previous}
+    root.replaceChildren(shell)
+    renderRoster(shell,vm,display.directory,{
+      icon,segments,count,
+      back(){
+        if(history.state?.fromDashboard){history.back();return}
+        const home=new URL(location.href)
+        home.searchParams.delete('panel')
+        home.searchParams.delete('club')
+        history.replaceState(null,'',home)
+        redraw()
+      },
+      switchSource(source){
+        display.official=source==='official'
+        redraw()
+      }
+    })
+    if(panel==='importMembers'&&!document.querySelector('.yx-import[open]')){
+      shell.querySelector('[data-module=importMembers]').click()
+    }
+    return
+  }
+  display.directory=null
+  shell.className='yd-admin'
+  shell.innerHTML=dashboard(vm)
+  root.replaceChildren(shell)
+  const dialog=shell.querySelector('.yd-drawer')
+  let active=null, stack=[], busy=false
+  function show(view) {
+    active=view
+    const panel={
+      review:reviewPanel,event:eventPanel,calendar:ledgerPanel,training:trainingDetail,
+      wallet:walletPanel,honor:honorDetail,media:mediaDetail,
+      info:infoPanel,summary:summaryPanel
+    }[view.page]
+    dialog.dataset.page=view.page
+    dialog.innerHTML=`<header class="yd-drawer-head">
+      <button class="yd-return" ${stack.length?'data-back':'data-close'}>${icon('back',18)}${stack.length?'返回上一级':'返回年度看板'}</button>
+      <h2 id="yd-title">${labels[view.page]}</h2><span>2026 年 · ${vm.official?'仅台账':'含演示数据'}</span>
+      ${stack.length?'<button class="yd-jump" data-close>返回年度看板</button>':''}
+    </header>
+    <div class="yd-content">${panel(vm,view)}</div>`
+    bindEventFiles(dialog,ctx)
+    if(!dialog.open) dialog.showModal()
+    dialog.scrollTop=0
+    dialog.querySelector('[data-back],[data-close]').focus({preventScroll:true})
+    if(view.query) {
+      const input=dialog.querySelector('input[type=search]')
+      if(input){input.value=view.query;filterRows(input)}
+    }
+    if(view.scroll)dialog.scrollTop=view.scroll
+    const detail=dialog.querySelector('.yb-detail')
+    if(detail&&view.detailScroll)detail.scrollTop=view.detailScroll
+  }
+  function filterRows(input) {
+    active.query=input.value
+    const query=input.value.trim().toLowerCase()
+    const rows=dialog.querySelectorAll('tbody tr,.yd-list-row')
+    let matches=0
+    for(const row of rows) {
+      row.hidden=!row.textContent.toLowerCase().includes(query)
+      if(!row.hidden)matches++
+    }
+    const message=dialog.querySelector('.yd-no-match')
+    if(message)message.hidden=matches>0
+  }
+  function open({open:page,id,filter}) {
+    if(page==='clubs'||page==='users'){
+      display.previous=active?{active:{...active,scroll:dialog.scrollTop},stack:[...stack],official:vm.official}:null
+      const target=new URL(location.href)
+      target.searchParams.set('panel','users')
+      history.pushState({fromDashboard:true},'',target)
+      redraw()
+      return
+    }
+    if(active){
+      active.scroll=dialog.scrollTop
+      if(active.page==='wallet')active.detailScroll=dialog.querySelector('.yb-detail')?.scrollTop||0
+      stack.push(active)
+    }
+    if(page==='review'&&filter==null)filter=vm.pending.length?'0':vm.settlement.length?'1':'2'
+    show({page,id,filter})
+    if(page==='summary')loadSummary()
+  }
+  async function review(approve) {
+    const e=vm.events.find(row=>row.id===active.id)
+    const audit=e.status==='结算待审'
+    const input=dialog.querySelector('textarea')
+    const alert=dialog.querySelector('[role=alert]')
+    const note=input.value.trim()
+    if(!approve&&!note){
+      alert.textContent=`请填写${audit?'退回':'驳回'}原因`
+      input.focus()
+      return
+    }
+    busy=true
+    dialog.querySelectorAll('button').forEach(b=>b.disabled=true)
+    input.readOnly=true
+    try{
+      await ctx.act(audit?'audit':'review',{id:e.id,approve,note})
+    }catch(err){
+      busy=false
+      dialog.querySelectorAll('button').forEach(b=>b.disabled=false)
+      input.readOnly=false
+      alert.textContent=err.message
+      return
+    }
+    dialog.close()
+    const message=audit?(approve?'结算已通过，已按实付金额入账':'结算已退回，保留原预占'):(approve?'审批已通过，活动已发布':'申请已驳回，预占已释放')
+    try{await ctx.refresh();ctx.toast(message)}
+    catch{busy=false;ctx.toast(message+'。请刷新查看最新余额')}
+  }
+  async function loadSummary() {
+    const current=active
+    try{
+      current.result=await ctx.act('summary',{official:vm.official})
+    }catch(err){current.error=err.message}
+    if(active===current&&dialog.open)show(current)
+  }
+  dialog.addEventListener('cancel',e=>{
+    if(busy||stack.length)e.preventDefault()
+    if(!busy&&stack.length)show(stack.pop())
+  })
+  dialog.addEventListener('close',()=>{
+    active=null
+    stack=[]
+    if(new URL(location.href).searchParams.get('panel')==='wallet'){
+      const home=new URL(location.href)
+      home.searchParams.delete('panel')
+      history.replaceState(null,'',home)
+    }
+  })
+  function focusClub(id) {
+    display.focus=id
+    Object.assign(vm,sourceModel(ctx,display))
+    shell.querySelector('.yd-budget').innerHTML=budgetPanel(vm)
+  }
+  function selectWalletClub(id) {
+    focusClub(id)
+    show({...active,detailScroll:0,scroll:window.innerWidth>1050?dialog.scrollTop:0})
+    dialog.querySelector('[data-wallet-club]')?.focus({preventScroll:true})
+  }
+  shell.addEventListener('change',e=>{
+    if(e.target.matches('[data-wallet-club]'))selectWalletClub(e.target.value)
+    if(e.target.matches('[data-club]'))focusClub(e.target.value)
+  })
+  shell.addEventListener('input',e=>{
+    if(e.target.matches('input[type=search]'))filterRows(e.target)
+    if(e.target.matches('textarea[name=draft]'))active.draft=e.target.value
+  })
+  shell.addEventListener('click',async e=>{
+    if(busy)return
+    if(e.target===dialog)return
+    const btn=e.target.closest('button')
+    if(!btn)return
+    const b=btn.dataset
+    if('close' in b){dialog.close();return}
+    if('back' in b){show(stack.pop());return}
+    if('approve' in b){await review(b.approve==='true');return}
+    if(b.open==='summary'){
+      // A second browser may have posted an order since this page loaded.
+      // Refresh the dashboard and its drill-downs before requesting the draft.
+      display.openSummary=true
+      busy=btn.disabled=true
+      try{await ctx.refresh()}
+      catch(err){display.openSummary=false;ctx.toast(err.message)}
+      finally{busy=btn.disabled=false}
+      return
+    }
+    if('open' in b&&b.open!=='dashboard'){open(b);return}
+    if('focus' in b){selectWalletClub(b.focus);return}
+    if('filter' in b){show({...active,filter:b.filter});return}
+    if('source' in b){display.official=b.source==='official';redraw();return}
+    if('chart' in b){
+      display.chart=b.chart
+      shell.querySelector('.yd-trend').innerHTML=trainingPanel(vm.stats,b.chart)
+      return
+    }
+    if('refresh' in b||b.open==='dashboard'){
+      btn.disabled=true
+      try{await ctx.refresh();ctx.toast('看板已刷新')}
+      catch(err){btn.disabled=false;ctx.toast(err.message)}
+    }
+    if('retry' in b){active.error='';show(active);loadSummary()}
+    if('copy' in b)await copyDraft(dialog,btn)
+  })
+  if(display.previous){
+    const previous=display.previous
+    display.previous=null
+    if(previous.official!==vm.official){
+      display.official=previous.official
+      display.previous=previous
+      return redraw()
+    }
+    stack=previous.stack
+    show(previous.active)
+  }else if(display.openSummary){
+    display.openSummary=false
+    open({open:'summary'})
+  }
+}
+
+function clubNames(vm,ids=[]) {
+  return ids.map(id=>vm.clubs.find(c=>c.id===id)?.name||id).join('、')||'未关联'
+}
+function ledgerPanel(vm) {
+  const {ctx:{data,esc,money},ledger,stats}=vm
+  return facts([['年度活动',`${stats.events} 场`],['台账导入',`${data.archives.length} 场`],['已发布演示',`${ledger.length-data.archives.length} 场`]])+
+    `<p class="yd-muted-box">每个活动编号只计一次，未发布申请可在审核中心查看。</p>`+
+    search('搜索活动、俱乐部、编号')+ledger.map(e=>{
+      const demo=vm.events.includes(e)
+      return `<button class="yd-order yd-list-row" data-open="event" data-id="${esc(e.id)}">
+        <div><b>${esc(e.name)}</b>${sourceTag(demo)}</div>
+        <p>${esc(e.id)}　${demo?esc(e.clubName):esc(clubNames(vm,e.club_ids))} · ${esc(e.date||e.date_raw||'日期未填')}</p>
+        <div>${demo?stateTag(e.status):esc(`${e.activity_type||''} · ${e.level||'未分级'}`)}<span>申请 ${e.budget==null?'未填':`¥${money(e.budget)}`}</span>
+          <strong>查看原单 ${icon('right',16)}</strong></div>
+      </button>`
+    }).join('')+noMatches()
+}
+function noMatches(){
+  return '<p class="yd-no-match" hidden>没有找到匹配的记录</p>'
+}
+function trainingDetail(vm) {
+  const {stats,official,ctx:{esc,data:{training:t,trainingHub}}}=vm
+  const metrics=c=>facts(Object.entries(chartTypes).map(([key,[label,unit]])=>[label,`${count(c[key])} ${unit}`]))
+  return metrics(stats)+`<div class="yd-muted-box">已填训练成本　${stats.cost==null?'未填':'¥'+vm.ctx.money(stats.cost)}　缺失成本不作零元计算。<br><button class="yd-textbtn" data-module="sessions">按月份和俱乐部核对成本 →</button></div>`+
+    block('合唱俱乐部',metrics(stats.choir))+
+    (!official?`<div class="yd-muted-box">${sourceTag(true)}　${esc(t.date)} ${esc(t.title)} · ${t.completed?'已完成':'尚未计入训练统计'}<p>
+      会员${t.member?'已':'未'}签到　教师${t.teacher?'已':'未'}签到　当场教师课时 ${t.teacher?t.hours:0}</p></div>`:'')+
+    (!official&&trainingHub.rows.length?block('已完成场次',table(['场次','日期','训练名称','俱乐部','成本'],trainingHub.sessions.filter(r=>r.completed).map(r=>[
+      '#'+r.id,esc(r.date),esc(r.title),esc(clubNames(vm,[r.clubId])),r.cost==null?'未填':'¥'+vm.ctx.money(r.cost)
+    ]))):'')+
+    block('按月汇总',table(['月份','训练次数','课时','参训人次','数据来源'],stats.monthly.map(m=>[
+      `${m.month} 月`,count(m.sessions),count(m.hours),count(m.attendances),esc(m.source)
+    ])))+
+    block('已录入训练的俱乐部',table(['俱乐部','训练次数','课时','参训人次'],vm.clubs.filter(c=>c.sessions).map(c=>[esc(c.name),count(c.sessions),count(c.hours),count(c.attendances)])))
+}
+function honorDetail(vm) {
+  return coveragePanel(vm,false)
+}
+function mediaDetail(vm) {
+  return coveragePanel(vm,true)
+}
+function infoPanel() {
+  return block('统计年度','2026 年。台账来自本机导入的年度样本，演示申请、会籍、年度额度和现场签到单独标记。')+
+    block('如何统计','会员按人员编号跨会去重，活动按原单编号去重。演示活动通过审批后计入。预算在提交时预占，结算通过后按实付入账。')+
+    block('训练与宣传','训练以月度台账及已完成的现场场次为准，教师签到与日常打卡不增加会员参训人次。未关联活动的历史宣传只计入全局。')+
+    block('演示范围','角色切换用于本机演示，未接入正式鉴权、外部通知及支付系统。')
+}
+function summaryPanel(vm,view) {
+  if(view.error)return `<p class="yd-danger">${vm.ctx.esc(view.error)}</p><button class="yd-secondary" data-retry>重新生成</button>`
+  if(!view.result)return nothing('正在整理年度数据…')
+  return summaryEditor(vm,view)
+}
+
+function linkedRecords(vm,id) {
+  const {esc}=vm.ctx
+  const rows=[...vm.honors,...vm.publicity].filter(r=>r.activity_id===id)
+  if(!rows.length)return ''
+  return block('关联荣誉与宣传',table(['类别','标题','日期'],
+    rows.map(r=>[r.media?'宣传':'荣誉',esc(r.title||r.name),esc(r.date)])))
+}
+
+function coveragePanel(vm,press) {
+  const rows=press?vm.publicity:vm.honors
+  const {esc}=vm.ctx
+  const linked=rows.filter(r=>r.activity_id)
+  const breakdown=groupCount(rows,'level').map(([level,n])=>`${esc(level)} ${n}`).join('　')
+  const metrics=press?
+    [['宣传篇数',`${vm.stats.publicity} 篇`],['去重媒体',`${groupCount(rows,'media').length} 家`],['已关联活动',`${linked.length} 篇`]]:
+    [['获奖总数',`${vm.stats.honors} 项`],['已关联活动',`${linked.length} 项`]]
+  const known=(list,key)=>list.some(r=>r[key]!=null)?count(list.reduce((n,r)=>n+(r[key]??0),0)):'未填'
+  const platform=press?block('各平台反响',table(['平台','篇数','阅读','点赞','转发'],groupCount(rows,'platform').map(([k,n])=>{
+    const items=rows.filter(r=>(r.platform||'未分级')===k)
+    return [esc(k==='未分级'?'未标平台':k),n,known(items,'reads'),known(items,'likes'),known(items,'shares')]
+  }))+'<p class="yd-muted-box">仅汇总已登记的互动量，未抓取外部平台数据。</p>'):''
+  return facts(metrics)+platform+`<div class="yd-muted-box">${breakdown}
+    ${press?'<p>历史宣传只计入全局，未归到具体俱乐部。</p>':''}</div>`+
+    search(press?'搜索标题、媒体或级别':'搜索奖项、获奖对象或级别')+
+    rows.map(r=>{
+      const demo=r.数据来源==='演示数据'
+      const club=clubNames(vm,r.club_ids||[])
+      const relation=vm.events.find(e=>e.id===r.activity_id)
+      return `<article class="yd-list-row yd-order">
+        <div><b>${esc(press?r.title:r.name)}</b>${sourceTag(demo)}</div>
+        <p>${esc(r.date||'日期未填')} · ${esc(press?r.media:r.recipient_name||r.recipient_org||r.recipient_ids?.join('、')||club)} · ${esc(r.level||'未分级')}</p>
+        ${press?`<p>${esc(r.platform||'未标平台')}　阅读 ${count(r.reads)}　点赞 ${count(r.likes)}　转发 ${count(r.shares)}</p>${r.evaluation?`<p>反响　${esc(r.evaluation)}</p>`:''}`:''}
+        ${!press&&r.issuer?`<p>授奖单位　${esc(r.issuer)}</p>`:''}
+        ${press&&r.url?`<p class="yd-url">${esc(r.url)}</p>`:''}
+        <div>${demo?'':`<span>${esc(rowSource(r))}</span>`}
+          ${relation?`<button class="yd-textbtn" data-open="event" data-id="${esc(relation.id)}">关联活动 ${esc(relation.id)} ${icon('right',15)}</button>`:
+          press?'未关联活动':esc(club)}</div>
+      </article>`
+    }).join('')+noMatches()
+}
+
+const destination={
+  年度:'info',俱乐部:'clubs',会籍:'users',会员:'users',活动:'calendar',
+  训练场次:'training',训练课时:'training',参训人次:'training',训练成本:'training',合唱训练:'training',合唱人次:'training',
+  荣誉:'honor',宣传:'media',年度额度:'wallet',预占:'wallet',实付:'wallet',余额:'wallet'
+}
+
+function summaryEditor(vm,view) {
+  const {esc}=vm.ctx
+  const {text,label,sources}=view.result
+  return `<div class="yd-report-head">
+    <b>${icon('summary',17)} ${esc(label)}</b><span role="status">请复核后使用</span>
+    <button class="yd-primary" data-copy>${icon('copy',16)}复制草稿</button>
+  </div>
+  <div class="yd-report">
+    <div><h3>年度工作汇报草稿</h3>
+      <textarea name="draft" aria-label="年度工作汇报草稿">${esc(view.draft??text)}</textarea></div>
+    <div><h3>数据出处</h3><div class="yd-citations">
+      ${sources.map(s=>`<button data-open="${destination[s.title]||'info'}">
+        <span>〔${esc(s.title)}〕<b>${esc(s.value)}</b>${icon('right',14)}</span><small>${esc(s.source)}</small>
+      </button>`).join('')}
+    </div></div>
+  </div>`
+}
+
+async function copyDraft(dialog,button) {
+  const input=dialog.querySelector('[name=draft]')
+  const status=dialog.querySelector('[role=status]')
+  if(!input.value.trim()){
+    status.textContent='请先填写草稿'
+    input.focus()
+    return
+  }
+  button.disabled=true
+  try{
+    await navigator.clipboard.writeText(input.value)
+    status.textContent='草稿已复制'
+  } catch {
+    input.focus()
+    input.select()
+    status.textContent='已选中草稿，请按 Ctrl+C 复制'
+  } finally {
+    button.disabled=false
+  }
+}

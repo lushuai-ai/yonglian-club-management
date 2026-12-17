@@ -1,0 +1,88 @@
+@media(min-width:940px){
+  .yd-nav nav button,.yd-nav .yd-meta{margin:1px 0;min-height:clamp(28px,4.82vh,52px);gap:9px;padding:0 5% 0 9%;font-size:clamp(13px,1vw,17px)}
+  .yd-nav nav h3,.yd-nav nav h3:first-child{margin:clamp(4px,1.1vh,16px) 0 4px 10%}
+  .yd-nav .yd-meta{margin-top:auto}
+  .yd-nav{padding-bottom:8px}
+  .yd-logo{min-height:58px;height:var(--yd-top)}
+}
+@media(min-width:940px) and (max-height:660px){.yd-nav nav button,.yd-nav .yd-meta{min-height:4.8vh;margin:0}.yd-nav h3{line-height:1.2}}
+.yx-window{width:min(790px,96vw);padding:0;border:none;border-radius:22px;color:#223044;max-height:92dvh;font-size:14px;background:#fcfcfe;line-height:1.55;box-shadow:0 16px 80px #15233830}
+.yx-window::backdrop{background:#10213753;backdrop-filter:blur(4px)}
+.yx-window>header,.yx-header{position:sticky;top:0;z-index:3;background:#fff;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e7e9ed;padding:17px 24px;gap:12px}
+.yx-window h2{font-size:20px;margin:0}
+.yx-window h3{font-size:16px;margin:0 0 12px}
+.yx-window button,.yx-window a{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 15px;border-radius:10px;background:#f1f3f7;text-decoration:none;color:#354457;font-weight:600;border:0}
+.yx-window .primary{color:#fff;background:#ef571d}
+.yx-window button:hover,.yx-window a:hover{filter:brightness(.96)}
+.yx-window button:disabled{opacity:.6;cursor:wait}
+.yx-window .yx-close{font-size:21px;padding:0;width:34px;height:34px;border-radius:50%}
+.yx-body{padding:20px 24px;overflow-wrap:anywhere}
+.yx-window .yx-tip{background:#fff3e7;padding:12px 15px;border-radius:12px;color:#9d4825;margin:0 0 16px}
+.yx-window .yx-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.yx-window .yx-split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.yx-window label{display:block;min-width:0;font-weight:600}
+.yx-window input,.yx-window select,.yx-window textarea{display:block;width:100%;min-width:0;padding:10px 11px;border:1px solid #dce1e9;background:white;border-radius:10px;font-weight:400;outline-color:#fc7640;margin:5px 0 0}
+.yx-window [aria-pressed=true]{background:#ffecdf;color:#b84312}
+.yx-window section{border:1px solid #e6e8ec;background:white;padding:17px;border-radius:15px;margin-bottom:14px}
+.yx-window .yx-muted,.yx-window small{color:#6a7586;font-size:13px}
+.yx-window .yx-table{overflow:auto;max-height:45dvh;background:white;border:1px solid #e6e9eb;border-radius:14px}
+.yx-table table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px}
+.yx-table th,.yx-table td{border-bottom:1px solid #ebedf1;padding:11px}
+.yx-table th{background:#f4f6f9;position:sticky;top:0;color:#546274;z-index:1}
+.yx-window summary{font-size:15px;font-weight:600;cursor:pointer;margin-bottom:12px}
+.yx-window .yx-msg{padding:10px 15px;background:#e8f9f3;color:#097454;border-radius:10px;margin-bottom:12px;position:sticky;top:74px;z-index:2}
+.yx-window .yx-bad{background:#fff0e9;color:#c0351b}
+.yx-window .yx-good{color:#087356}
+.yx-window canvas{display:block;width:100%;max-width:390px;margin:auto;border-radius:14px;box-shadow:0 8px 28px #13192620}
+.yx-window .yx-poster{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.yx-window .yx-poster label{margin:12px 0}
+#switcher .sw-local{width:100%;color:#b34319;background:#fff2e7;border-radius:10px;font-size:13px;padding:9px}
+@media(max-width:640px){.yx-window>header,.yx-body{padding:14px}.yx-window .yx-poster{grid-template-columns:1fr}.yx-window canvas{max-width:260px}.yx-window .yx-split{grid-template-columns:1fr}.yx-window h2{font-size:18px}}
+
+/* Keep the preview and actions in one full-width workspace. */
+body:has(.yx-import[open]){overflow:hidden}
+dialog.yx-import{inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0;box-shadow:none;background:#fff;overscroll-behavior:contain;--im-pad:clamp(18px,3vw,62px)}
+dialog.yx-import::backdrop{background:#fff;backdrop-filter:none}
+.yx-import>header{justify-content:flex-start;padding:15px var(--im-pad);gap:20px}
+.yx-import .yx-close{font-size:14px;padding:9px 14px;width:auto;height:auto;border-radius:10px;color:#30435a;white-space:nowrap}
+.yx-import h2{padding-left:20px;border-left:1px solid #e3e6eb;font-size:21px}
+.yx-import>header span{font-size:13px;background:#f4f1ff;padding:4px 10px;border-radius:7px;color:#6756b5}
+.yx-import .yx-body{max-width:1620px;padding:26px var(--im-pad);margin:auto}
+.yx-import section{padding:20px 24px;margin-bottom:24px}
+.yx-import h3{font-size:18px;margin:0}
+.yx-import p{margin:8px 0 0}
+.yx-import .yx-muted{color:#606d7d}
+.yx-import .yx-import-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.yx-import-head>div{flex:1;min-width:min(245px,100%)}
+.yx-import-head p{margin:3px 0 0}
+.yx-import-head a{color:#bc4816;background:#fff0e6}
+.yx-import .yx-upload input{margin:15px 0 10px;padding:7px;background:#f9fafc;color:#536274;cursor:pointer}
+.yx-import .yx-upload input::file-selector-button{font:inherit;font-weight:600;cursor:pointer;border:none;background:#20354f;color:#fff;padding:8px 17px;margin-right:14px;border-radius:7px}
+.yx-import .yx-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(178px,100%),1fr));gap:10px;margin:18px 0}
+.yx-columns>div{border-radius:10px;background:#f5f7fa;padding:14px}
+.yx-columns span{display:block;font-size:13px;color:#606d7d;margin-top:7px}
+.yx-import .yx-table{margin-top:15px;max-height:max(270px,calc(100dvh - 405px));font-variant-numeric:tabular-nums}
+.yx-import table{border-collapse:separate;border-spacing:0;font-size:14px;white-space:normal;min-width:805px}
+.yx-import td,.yx-import th{padding:13px 16px;max-width:260px}
+.yx-import :is(td,th):is(:first-child,:nth-child(5),:nth-child(6)){white-space:nowrap}
+.yx-import th{color:#31435d;background:#f1f4f8}
+.yx-import tbody tr:last-child td{border-bottom:none}
+.yx-import tbody tr:hover{background:#fcfaf6}
+.yx-import td :is(.yx-bad,.yx-good){display:inline-block;font-size:13px;padding:3px 9px;border-radius:7px}
+.yx-import td .yx-good{background:#e4f7ef}
+.yx-import .yx-import-done{background:#f3faf7;color:#226854;border-radius:14px;padding:28px;text-align:center}
+.yx-import-done strong{font-size:20px}
+.yx-import-done button{margin-top:17px}
+@media(max-width:640px){
+  dialog.yx-import{--im-pad:14px}
+  .yx-import>header{gap:12px;padding-block:12px}
+  .yx-import h2{padding-left:12px;font-size:18px}
+  .yx-import>header span{display:none}
+  .yx-import .yx-body{padding-block:16px}
+  .yx-import section{padding:15px;margin-bottom:18px}
+  .yx-import .yx-import-head>svg{display:none}
+  .yx-import-head>div{flex:1 0 100%}
+  .yx-import .yx-upload a{width:100%}
+  .yx-import .yx-msg{top:65px}
+  .yx-import td,.yx-import th{padding:11px 12px}
+}

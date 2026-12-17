@@ -1,0 +1,49 @@
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#202b39;background:#fff9f0;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid #ef8d62;outline-offset:2px}
+[hidden]{display:none!important}
+.role-switch{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:6px;border:1px solid #eee7df;background:#fff;color:#26303e;border-radius:24px;padding:5px 10px 5px 5px;font-size:13px;font-weight:600;line-height:1.4;box-shadow:0 2px 8px #3f220606}
+.role-switch:hover{border-color:#ffb78f}
+.role-switch .face,#switcher .face{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font-size:12px;background:#ffebdc;color:#c94d1e;font-weight:700}
+#switcher{box-sizing:border-box;padding:22px;border:0;color:#1d2836;width:min(390px,94vw);max-height:90dvh;border-radius:24px;box-shadow:0 18px 90px #15100b35}
+#switcher::backdrop{background:#1d202663}
+#switcher h2{font-size:20px;margin:0 0 6px}
+#switcher p{font-size:13px;color:#687381;margin:6px 0 16px;line-height:1.65}
+#switcher button{border:0;border-radius:14px;background:#faf8f6;color:#465160;padding:12px}
+#switcher button:hover{background:#fff0e4}
+#switcher .sw-choice{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:7px 0}
+#switcher .face{font-size:16px;width:40px;height:40px}
+#switcher .sw-choice strong{flex:1;min-width:0;overflow-wrap:anywhere;color:#213041;font-size:15px}
+#switcher .sw-choice small{display:block;color:#6e7785;margin-top:3px;font-weight:400}
+#switcher .sw-choice[aria-current=true]{background:#fff3e9;box-shadow:inset 0 0 0 1px #ffc599;color:#d75221}
+#switcher .sw-footer{display:flex;gap:10px;margin-top:16px}
+#switcher .sw-footer button{flex:1;font-size:14px}
+#switcher button.sw-close{position:absolute;top:16px;right:16px;padding:0;width:32px;height:32px;font-size:22px;background:#f6f5f4}
+#switcher button.sw-danger{color:#bf411b}
+#switcher .sw-local[data-choose-member]{font-weight:650;min-height:42px}
+#switcher [data-choose-member]+.sw-local{margin-top:7px;color:#4d596d;background:#f6f7f9}
+#switcher .sw-pick{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#switcher .sw-pick :is(select,input){width:100%;font-size:14px;background:white;padding:10px 12px;border:1px solid #dfdfdf;border-radius:10px}
+#switcher .sw-members{overflow-y:auto;overscroll-behavior:contain;max-height:min(40dvh,380px);padding:1px 4px}
+#switcher .sw-members .sw-choice{margin:0 0 6px;line-height:1.45;overflow-wrap:anywhere}
+#switcher .sw-members .sw-choice small{font-size:12px}
+#switcher .sw-members .sw-choice:focus-visible{outline-offset:-2px}
+#notice{position:fixed;z-index:99999;top:14%;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:14px;background:#1a2538f2;color:white;font-size:14px;box-shadow:0 12px 28px #121b2826;max-width:92vw;width:max-content;pointer-events:none}
+body.admin #notice{top:auto;bottom:24px}
+.sw-cover{max-width:600px;margin:10vh auto;padding:24px}
+.coach-extra summary{font-size:15px;font-weight:650;cursor:pointer}
+.coach-extra small{margin-left:8px;font-weight:400;color:#697388}
+.coach-extra .coach-file{padding:11px 0;border-bottom:1px solid #f3e9e1}
+.coach-extra .coach-file summary{font-weight:500;color:#c84c24}
+.coach-extra img{display:block;max-width:100%;margin-top:10px}
+.coach-extra.coach-extra p{font-size:13px;color:#6a7081;margin:12px 0}
+.coach-extra label,.coach-extra input{display:block;width:100%;font-size:14px}
+.coach-extra input{border:1px solid #e6e2dd;border-radius:10px;margin:5px 0 10px;padding:10px}
+.coach-extra input::file-selector-button{border:0;background:#fff1e6;border-radius:6px;padding:5px 8px;color:#bc410f}
+.coach-extra #coach-upload{width:100%;padding:10px;background:#fff1e6;border-radius:12px;color:#c44616;justify-content:center}
+.coach-line progress{accent-color:#fd652c;width:100%;height:9px}
+.coach-line+.coach-line{margin-top:10px}

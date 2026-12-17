@@ -1,0 +1,34 @@
+.ya-box summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;cursor:pointer;list-style:none;min-height:30px}
+.ya-box summary::-webkit-details-marker{display:none}
+.ya-box summary strong{font-size:16px;margin-right:auto}
+.ya-box summary svg{color:var(--mute)}
+.ya-box[open] summary svg{transform:rotate(180deg)}
+.ya-box ul{list-style:none;padding:0;margin:0}
+.ya-box li{padding-top:12px;margin-top:12px;border-top:1px solid var(--edge)}
+.ya-box li strong{display:block;margin-top:5px}
+.ya-box .ya-url{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.ya-box .ya-switch{display:flex;margin:15px 0 13px;background:#f5f4f2;border-radius:12px;padding:4px}
+.ya-box .ya-switch button{flex:1;min-height:36px;color:var(--mute);font-weight:600;border-radius:9px}
+.ya-box .ya-switch [aria-pressed=true]{color:var(--accent);background:#fff;box-shadow:0 1px 6px #5f340e14}
+.ya-box fieldset{min-width:0;border:0;padding:0;margin:0}
+.ya-box .yl-pair{grid-template-columns:minmax(148px,1.2fr) minmax(0,1fr)}
+.ya-box select{background:#fffdfa;border:1px solid #e9e4e0;border-radius:10px;color:var(--ink);padding:0 6px;min-height:43px;width:100%;font-size:14px}
+.ya-box .yl-btn{margin-top:16px}
+.ya-box .ya-error{font-size:13px;color:#b71c20;margin-top:8px}
+.ya-box fieldset:disabled{opacity:.65}
+@media(max-width:330px){.ya-box .yl-pair{grid-template-columns:minmax(0,1fr)}}
+
+.ya-box .ya-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.ya-box .ya-numbers label{margin:0}
+.ya-box .ya-numbers input{padding:8px}
+.ya-box [data-individual]{margin-top:14px}
+.ya-box .ya-people{margin-top:8px;max-height:172px;overflow:auto;border:1px solid #efe7df;border-radius:11px;padding:6px}
+.ya-people label{display:flex;align-items:center;gap:6px;padding:6px;cursor:pointer}
+.ya-people input{accent-color:#ff652e;width:17px;height:17px}
+.ya-people small{margin-left:auto;color:#bd441a}
+.ya-box .ya-overview{background:#fff7ec;border:0;padding:12px;border-radius:12px}
+.ya-overview div{margin-top:6px;font-weight:600}
+.ya-overview small{color:#67584b;display:block;font-size:12px}
+.ya-box .ya-numbers+.yl-field,.ya-box fieldset>.yl-field:not(:first-child){margin-top:12px}
+.ya-box li p{margin-top:8px;color:#555d70}
+
