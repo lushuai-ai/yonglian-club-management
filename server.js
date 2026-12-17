@@ -45,8 +45,8 @@ function createApp({dbPath=dbDefault,reviewExamples=dbPath===dbDefault}={}) {
           return send(200,{...snapshot(store,role,url.searchParams.get('member')),revision:store.revision()})
         }
         const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
-        if(/^[a-zA-Z0-9_-]+\.webp$/.test(name)&&fs.existsSync(path.join(root,name))){
-          res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+        if(/^[a-zA-Z0-9_-]+\.(webp|mp3)$/.test(name)&&fs.existsSync(path.join(root,name))){
+          res.writeHead(200,{'Content-Type':name.endsWith('mp3')?'audio/mpeg':'image/webp','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
           return res.end(fs.readFileSync(path.join(root,name)))
         }
         if(/^[a-zA-Z0-9_-]+\.(js|css|html|svg)$/.test(name) && fs.existsSync(path.join(root,name))){

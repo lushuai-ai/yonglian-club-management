@@ -1,9 +1,9 @@
 // 示范对话：没有接 AI，会员的话和回答都是写好的。活动是服务端真查的。
-const tips=[[/下网/,'拍面别往下扣，从低往高挥。瞄准网上方一米左右。'],[/出界/,'少用蛮力，拍面别朝天。挥拍收到肩上。'],[/发球/,'先练抛球，抛稳在身前上方。再加挥拍。'],[/反手/,'双手握拍，先转肩。重心往前送。'],[/肘|疼|痛/,'握拍放松，用转体带手臂。疼就停。']]
+const tips=[[/羽毛球.*(后场|高远|到底)|高远球/,'侧身架拍，在右肩前上方最高点打。碰球那一下再握紧。'],[/乒乓.*出(台|界)/,'拍面往前压一点，向前上方挥。先用一半力气打。'],[/投篮|篮球/,'多半腿没发力。屈膝，腿和手一起往上送。'],[/下网/,'拍面别往下扣，从低往高挥。瞄准网上方一米左右。'],[/出界/,'少用蛮力，拍面别朝天。挥拍收到肩上。'],[/发球/,'先练抛球，抛稳在身前上方。再加挥拍。'],[/反手/,'双手握拍，先转肩。重心往前送。'],[/肘|疼|痛/,'握拍放松，用转体带手臂。疼就停。']]
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 export function createLink({act,emit}){
   let run=0,mic=false,step=0
-  const script=[['正手老下网怎么办？',async()=>tips[0][1]],['反手没力气，怎么练？',async()=>tips[3][1]],['这周有网球活动吗？',()=>activity('网球活动')]]
+  const script=[['正手老下网怎么办？',async()=>tips[3][1]],['羽毛球高远球打不到底呢？',async()=>tips[0][1]],['这周有网球活动吗？',()=>activity('网球活动')]]
   async function activity(text){
     const r=await act('voice.read',{text})
     if(['yes','no','none'].includes(r.intent))return ''
@@ -29,7 +29,7 @@ export function createLink({act,emit}){
     try{return await say(await fn(),id)}catch(err){if(id===run)emit({type:'end',reason:err.message});return false}
   }
   async function talk(id,greet){
-    if(greet&&!await say('你好，想练哪一拍？',id))return
+    if(greet&&!await say('你好，想聊哪种球？',id))return
     while(id===run){
       emit({type:'state',value:'listen'})
       const line=script[step]
