@@ -46,7 +46,7 @@ function openStore(dbPath) {
     }
     catch(err){ db.exec('ROLLBACK'); throw err }
   }
-  const modules=[require('./directory'),require('./club-join'),require('./club-profile'),require('./event-extra'),require('./coach-proof'),require('./coach-profile'),require('./training'),require('./session-roster'),require('./leisure'),require('./merit'),require('./attendance')]
+  const modules=[require('./directory'),require('./club-join'),require('./club-profile'),require('./event-extra'),require('./coach-proof'),require('./coach-profile'),require('./training'),require('./session-roster'),require('./leisure'),require('./merit'),require('./attendance'),require('./coach')]
   let data
   function reset() {
     if(data)for(const mod of modules)mod.reset?.(data)

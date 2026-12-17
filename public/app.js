@@ -24,7 +24,7 @@ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('yl-demo
 async function act(action,payload={}){
   const result=await request(action==='notice.parse'?'/api/notice':'/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,action,role,demoMember})})
   if(['notice.parse','roster.view'].includes(action))return result
-  if(!/^(local\.|model\.)/.test(action)&&!['summary','plan','viewCertificate','coachProof.view','coach.ask','leisure.image','leisure.view','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
+  if(!/^(local\.|model\.|voice\.|photo\.read|coach\.(home|swing))/.test(action)&&!['summary','plan','viewCertificate','coachProof.view','coach.ask','leisure.image','leisure.view','eventFile','poster','venue.read','venue.orders','venue.check','merit.board'].includes(action))channel?.postMessage(action.startsWith('venue.')?'venue.updated':'changed')
   return result
 }
 let pending=false
@@ -184,6 +184,8 @@ async function refresh(){
   }else{
     const mod=await import('./mobile.js')
     mod.renderMobile(root,ctx)
+    if(role==='M001')(await import('./guide.js')).mountGuide(ctx)
+    if(role==='M002')(await import('./photo.js')).mountPhoto(ctx)
   }
 }
 if(role==='M004')window.addEventListener('popstate',()=>{
