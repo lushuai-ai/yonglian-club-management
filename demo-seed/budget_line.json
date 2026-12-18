@@ -1,0 +1,14 @@
+[
+ {
+  "id": "BL1",
+  "activity_id": "ACT-DEMO-001",
+  "category": "保险费",
+  "estimated": 500
+ },
+ {
+  "id": "BL2",
+  "activity_id": "ACT-DEMO-001",
+  "category": "交通费",
+  "estimated": 1200
+ }
+]

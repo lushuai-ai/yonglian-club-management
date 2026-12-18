@@ -1,0 +1,242 @@
+[
+ {
+  "id": "C01",
+  "name": "游泳俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "永联文体馆游泳馆",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C02",
+  "name": "占位俱乐部2",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C03",
+  "name": "篮球俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "金陵篮球馆",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C04",
+  "name": "占位俱乐部4",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C05",
+  "name": "跑步俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C06",
+  "name": "羽毛球俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "永联文体馆羽毛球场",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C07",
+  "name": "网球俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "网球学院 1 号场",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C08",
+  "name": "占位俱乐部8",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C09",
+  "name": "占位俱乐部9",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C10",
+  "name": "占位俱乐部10",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C11",
+  "name": "乒乓球俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "永联文体馆乒乓球区",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C12",
+  "name": "占位俱乐部12",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C13",
+  "name": "占位俱乐部13",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C14",
+  "name": "占位俱乐部14",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C15",
+  "name": "占位俱乐部15",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C16",
+  "name": "占位俱乐部16",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C17",
+  "name": "占位俱乐部17",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C18",
+  "name": "占位俱乐部18",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C19",
+  "name": "舞蹈俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C20",
+  "name": "占位俱乐部20",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C21",
+  "name": "合唱俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "永卓文体生活馆",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C22",
+  "name": "占位俱乐部22",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C23",
+  "name": "书画俱乐部",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C24",
+  "name": "占位俱乐部24",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C25",
+  "name": "占位俱乐部25",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C26",
+  "name": "占位俱乐部26",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C27",
+  "name": "占位俱乐部27",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C28",
+  "name": "占位俱乐部28",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C29",
+  "name": "占位俱乐部29",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "C30",
+  "name": "占位俱乐部30",
+  "aliases": [],
+  "active": true,
+  "training_location": "不定",
+  "数据来源": "演示数据"
+ }
+]

@@ -1,0 +1,134 @@
+[
+ {
+  "id": "C21-1",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 1,
+  "sessions": 4,
+  "hours": 8,
+  "attendances": 102,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C21-2",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 2,
+  "sessions": 3,
+  "hours": 6,
+  "attendances": 102,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C21-3",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 3,
+  "sessions": 3,
+  "hours": 6,
+  "attendances": 102,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C21-4",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 4,
+  "sessions": 3,
+  "hours": 6,
+  "attendances": 102,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C21-5",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 5,
+  "sessions": 3,
+  "hours": 6,
+  "attendances": 101,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C21-6",
+  "club_id": "C21",
+  "year": 2026,
+  "month": 6,
+  "sessions": 3,
+  "hours": 6,
+  "attendances": 101,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-1",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 1,
+  "sessions": 9,
+  "hours": 18,
+  "attendances": 159,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-2",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 2,
+  "sessions": 9,
+  "hours": 18,
+  "attendances": 159,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-3",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 3,
+  "sessions": 9,
+  "hours": 18,
+  "attendances": 159,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-4",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 4,
+  "sessions": 9,
+  "hours": 18,
+  "attendances": 159,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-5",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 5,
+  "sessions": 8,
+  "hours": 16,
+  "attendances": 158,
+  "cost": null,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "C01-6",
+  "club_id": "C01",
+  "year": 2026,
+  "month": 6,
+  "sessions": 8,
+  "hours": 16,
+  "attendances": 158,
+  "cost": null,
+  "数据来源": "台账导入"
+ }
+]

@@ -1,0 +1,206 @@
+[
+ {
+  "id": "T1",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 2,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T2",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 3,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T3",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 4,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T4",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 5,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T5",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 6,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T6",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 7,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T7",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 8,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T8",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 9,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T9",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 9,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 10,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T10",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 8,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 11,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T11",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 8,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 12,
+  "数据来源": "台账导入"
+ },
+ {
+  "id": "T12",
+  "start_date": "2026-03-10",
+  "end_date": "2026-03-10",
+  "date_raw": "2026-03-10",
+  "time_text": "",
+  "service_unit": "占位单位",
+  "club_ids": [
+   "C21"
+  ],
+  "hours": 8,
+  "coach_ids": [
+   "A001"
+  ],
+  "source_row": 13,
+  "数据来源": "台账导入"
+ }
+]

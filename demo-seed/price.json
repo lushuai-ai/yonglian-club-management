@@ -1,0 +1,22 @@
+[
+ {
+  "id": "PRC-DEMO-001",
+  "supplier": "占位供应商",
+  "project": "保险费",
+  "detail": "",
+  "unit": "人",
+  "price": 20,
+  "price_status": "模拟价",
+  "数据来源": "演示数据"
+ },
+ {
+  "id": "PRC-DEMO-002",
+  "supplier": "占位供应商",
+  "project": "交通费",
+  "detail": "",
+  "unit": "趟",
+  "price": 1200,
+  "price_status": "模拟价",
+  "数据来源": "演示数据"
+ }
+]
