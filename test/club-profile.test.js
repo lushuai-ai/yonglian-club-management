@@ -12,13 +12,22 @@ const {perform}=require('../actions')
 const view=(s,id='C01',role='M001')=>snapshot(s,role).clubs.find(c=>c.id===id).profile
 const save=(s,fields,role='M002')=>perform(s,{role,action:'clubProfile.save',clubId:'C01',version:0,...fields})
 
+function sampleProfiles(s){
+  s.seed.organization.push({id:'ORG-TEST',name:'示例体协'})
+  Object.assign(s.seed.club.find(c=>c.id==='C01'),{
+    org_id:'ORG-TEST',founding_raw:'2022-05-09',training_time:'每周六 09:00-10:00'
+  })
+  s.seed.club.find(c=>c.id==='C14').founding_raw='2022年'
+}
+
 test('俱乐部资料默认使用台账，负责人和管理员可修改展示内容，组织、成立时间和排课不变',t=>{
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  sampleProfiles(s)
   const swimming=view(s),choir=view(s,'C21'),ledger=structuredClone(s.seed.club),training=s.training()
   assert.deepEqual(swimming,{intro:'',trainingTime:ledger[0].training_time,location:ledger[0].training_location,
-    contact:'',requirements:'',updatedAt:'',updatedBy:'',version:0,organization:'体协',founded:'2023-06-01'})
-  assert.equal(view(s,'C14').founded,'2023年')
+    contact:'',requirements:'',updatedAt:'',updatedBy:'',version:0,organization:'示例体协',founded:'2022-05-09'})
+  assert.equal(view(s,'C14').founded,'2022年')
   assert.equal(view(s,'C23').trainingTime,'')
   assert.equal(choir.founded,'')
   const revision=s.revision()
@@ -80,6 +89,7 @@ test('已加入的队伍展示最新资料，申请预览共享内容但不标�
   const {memberProfile}=await import('../public/member.js')
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  sampleProfiles(s)
   save(s,{intro:'分组练习 <b>自由泳</b>',trainingTime:'每周四 18:00-20:00',
     location:'游泳馆',contact:'群内联系教练',requirements:'请带泳帽'})
   const data=snapshot(s,'M001')
@@ -88,7 +98,7 @@ test('已加入的队伍展示最新资料，申请预览共享内容但不标�
   const team=memberProfile(ctx,[swim])
   const preview=clubCard(ctx,swim,{joined:false})
   for(const page of [team,preview]){
-    for(const line of ['游泳俱乐部','体协','2023年6月1日','分组练习 &lt;b&gt;自由泳&lt;/b&gt;','18:00-20:00','游泳馆','群内联系教练','请带泳帽']){
+    for(const line of ['游泳俱乐部','示例体协','2022年5月9日','分组练习 &lt;b&gt;自由泳&lt;/b&gt;','18:00-20:00','游泳馆','群内联系教练','请带泳帽']){
       assert.ok(page.includes(line),line)
     }
     assert.doesNotMatch(page,/<b>自由泳<\/b>|data-module="clubProfile"/)

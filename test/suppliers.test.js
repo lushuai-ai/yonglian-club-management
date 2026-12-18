@@ -34,6 +34,16 @@ test('管理员可独立维护供应商，名称去重，会员不可见，负�
 
 test('教练指导合并人员、单位和教练课时报价，未确认人员及其他服务不可选',async t=>{
   const {s,run,submit,leader,admin}=setup(t)
+  // 只在本用例中导入模拟报价，包含同一供应商的非指导项目和未确认供应商。
+  s.seed.price.push(...[
+    ['PRC009','示例工作室','排练录音',50],
+    ['PRC010','示例工作室','教练指导',null],
+    ['PRC011','示例培训中心','课时费',120],
+    ['PRC012','示例运动学校','授课费',100],
+    ['PRC013','','教练指导',90]
+  ].map(([id,supplier,project,price])=>({id,supplier,project,price,unit:'课时',detail:'',
+    price_status:price==null?'待询价':'模拟价',数据来源:'演示数据'})))
+  directory.init(s)
   const {lookupRows,selectQuote,draftLines,budgetPayload}=await editor
   const [line]=draftLines([{category:'教练指导',quantity:2}])
   const options=()=>lookupRows(leader(),line,'')
@@ -200,7 +210,7 @@ test('空白自定义费用可按项目搜索，采用样表报价一起填入�
   const data=leader()
   const [quote]=lookupRows(data,line,'拔河鞋')
   assert.ok(selectQuote(line,quote))
-  assert.deepEqual([line.category,line.supplier,line.value,line.unit],['拔河鞋','奥其','799','双'])
+  assert.deepEqual([line.category,line.supplier,line.value,line.unit],['拔河鞋','示例装备商','260','双'])
   assert.deepEqual(lookupRows(data,line,'队服'),[])
 })
 

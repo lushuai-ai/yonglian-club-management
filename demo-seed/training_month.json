@@ -6,7 +6,7 @@
   "month": 1,
   "sessions": 4,
   "hours": 8,
-  "attendances": 102,
+  "attendances": 112,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -17,7 +17,7 @@
   "month": 2,
   "sessions": 3,
   "hours": 6,
-  "attendances": 102,
+  "attendances": 82,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -28,7 +28,7 @@
   "month": 3,
   "sessions": 3,
   "hours": 6,
-  "attendances": 102,
+  "attendances": 95,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -39,7 +39,7 @@
   "month": 4,
   "sessions": 3,
   "hours": 6,
-  "attendances": 102,
+  "attendances": 103,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -50,7 +50,7 @@
   "month": 5,
   "sessions": 3,
   "hours": 6,
-  "attendances": 101,
+  "attendances": 100,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -61,7 +61,7 @@
   "month": 6,
   "sessions": 3,
   "hours": 6,
-  "attendances": 101,
+  "attendances": 118,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -72,7 +72,7 @@
   "month": 1,
   "sessions": 9,
   "hours": 18,
-  "attendances": 159,
+  "attendances": 152,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -83,7 +83,7 @@
   "month": 2,
   "sessions": 9,
   "hours": 18,
-  "attendances": 159,
+  "attendances": 126,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -94,7 +94,7 @@
   "month": 3,
   "sessions": 9,
   "hours": 18,
-  "attendances": 159,
+  "attendances": 188,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -105,7 +105,7 @@
   "month": 4,
   "sessions": 9,
   "hours": 18,
-  "attendances": 159,
+  "attendances": 171,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -116,7 +116,7 @@
   "month": 5,
   "sessions": 8,
   "hours": 16,
-  "attendances": 158,
+  "attendances": 149,
   "cost": null,
   "数据来源": "台账导入"
  },
@@ -127,7 +127,7 @@
   "month": 6,
   "sessions": 8,
   "hours": 16,
-  "attendances": 158,
+  "attendances": 166,
   "cost": null,
   "数据来源": "台账导入"
  }

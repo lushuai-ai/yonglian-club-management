@@ -75,10 +75,10 @@ test('模型只能从名单里选，乱给编号或要取消没报的活动都�
   t.after(()=>{delete process.env.YL_MODEL_URL;delete process.env.YL_MODEL_NAME})
   const replies=['{"intent":"signup","ids":["TRY-ART"]}','{"intent":"signup","ids":["TRY-NONE"]}','{"intent":"cancel","ids":["TRY-ART"]}','不是 JSON']
   t.mock.method(global,'fetch',async(_,opts)=>{
-    assert.doesNotMatch(opts.body,/张三|M001|13812345678/)
+    assert.doesNotMatch(opts.body,/张三|M001|00000000000/)
     return Response.json({choices:[{message:{content:replies.shift()}}]})
   })
-  const odd='过年想给家里门上弄点喜庆的，13812345678'
+  const odd='过年想给家里门上弄点喜庆的，00000000000'
   assert.deepEqual(ids(await say(odd)),['TRY-ART'])
   for(let i=0;i<3;i++)assert.equal((await say(odd)).intent,'none')
 })

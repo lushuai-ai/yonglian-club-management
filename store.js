@@ -5,9 +5,8 @@ const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 const { samples, seedParticipants } = require('./member-activities')
 const {currentEvent}=require('./public/leader-schedule.js')
-// 仓库外有队内数据时用它；没有时用仓库自带的全虚构样例，保证克隆后能直接启动。
-const outsideSeed = path.resolve(__dirname, '..', '准备材料', 'seed')
-const seedPath = fs.existsSync(path.join(outsideSeed, 'club.json')) ? outsideSeed : path.join(__dirname, 'demo-seed')
+// 公开演示固定使用仓库内的虚构数据，避免读入相邻目录中的业务资料。
+const seedPath = path.join(__dirname, 'demo-seed')
 const tables = ['club','person','membership','role_assignment','annual_budget','activity','budget_line','price','coach','training_month','honor','publicity','certificate','teaching','organization']
 const dateCN = () => new Date(Date.now()+8*3600000).toISOString().slice(0,19).replace('T',' ')
 const C = 'C21'

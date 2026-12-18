@@ -102,7 +102,7 @@ function timing(parts,fields,warnings){
 }
 function teamNames(clubName,aliases){
   const name=clean(clubName).replace(/俱乐部$/,'')
-  const extra={合唱:['卓悦合唱团'],舞蹈:['永韵舞团'],书画:['暨阳书画社'],管弦乐:['管弦乐团']}
+  const extra={合唱:['示例合唱团'],舞蹈:['示例舞团'],书画:['示例书画社'],管弦乐:['管弦乐团']}
   return [...new Set([clubName,...aliases,...(extra[name]||[])].map(clean).filter(Boolean))].sort((a,b)=>b.length-a.length)
 }
 function participation(parts,teams,fields,warnings){

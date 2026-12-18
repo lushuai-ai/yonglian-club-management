@@ -12,17 +12,17 @@ const news='https://news.example.org/sports'
 const wechat='https://mp.weixin.qq.com/s/story'
 
 test('公众号提取标题、账号、正文和北京时间，不执行脚本，不混入广告、注释和导航',()=>{
-  const html='<meta property="og:title" content="原标题"><body><h1 id="activity-name">“曼巴特”杯 &amp; 拔河</h1>'+
-    '<a id="js_name">魅力永联</a><em id="publish_time"></em><script>var ct="1767283200"; throw Error("脚本不可运行")</script>'+
-    '<div id="js_content"><div>张家港市<span>全民</span>拔河比赛</div><!--未显示--><p>收获&#50;金。</p></div>'+
+  const html='<meta property="og:title" content="原标题"><body><h1 id="activity-name">“示例星河”杯 &amp; 拔河</h1>'+
+    '<a id="js_name">示例社区</a><em id="publish_time"></em><script>var ct="1767283200"; throw Error("脚本不可运行")</script>'+
+    '<div id="js_content"><div>示例市<span>全民</span>拔河比赛</div><!--未显示--><p>收获&#50;金。</p></div>'+
     '<footer>广告</footer><nav>导航</nav></body>'
   const item=parseArticle(html,wechat)
-  assert.equal(item.title,'“曼巴特”杯 & 拔河')
-  assert.equal(item.media,'魅力永联')
+  assert.equal(item.title,'“示例星河”杯 & 拔河')
+  assert.equal(item.media,'示例社区')
   assert.equal(item.platform,'公众号')
   assert.equal(item.publishedAt,'2026-01-02 00:00')
   assert.equal(item.date,'2026-01-02')
-  assert.equal(item.text.replace(/\s/g,''),'张家港市全民拔河比赛收获2金。')
+  assert.equal(item.text.replace(/\s/g,''),'示例市全民拔河比赛收获2金。')
   const scripted=parseArticle('<script>var nickname="村报";var msg_title="赛讯";var publish_time="2026-01-05 10:58";</script><p>拔河比赛</p>',wechat)
   assert.equal(scripted.title,'赛讯')
   assert.equal(scripted.media,'村报')
@@ -36,11 +36,11 @@ test('提取普通网站的结构化数据、元数据和来源标注，日期�
   }]})+'</script>',news)
   assert.deepEqual(story,{platform:'网站',title:'会操展示',date:'2026-02-03',publishedAt:'2026-02-03 00:09',
     media:'发布中心',text:'合唱俱乐部参加活动'})
-  const item=parseArticle('<meta NAME=ArticleTitle content="交流 &amp; 表演"><meta content="永联发布" name="ContentSource">'+
+  const item=parseArticle('<meta NAME=ArticleTitle content="交流 &amp; 表演"><meta content="示例发布" name="ContentSource">'+
     '<meta name="PubDate" content="2026-02-05"><article>现场报道</article>',news)
   assert.equal(item.title,'交流 & 表演')
   assert.equal(item.date,'2026-02-05')
-  assert.equal(item.media,'永联发布')
+  assert.equal(item.media,'示例发布')
   assert.equal(item.publishedAt,undefined)
   const basic=parseArticle('<h1>城市联赛</h1><div>来源：新闻中心 编辑：李某</div><article>赛事于2026年5月1日揭幕。</article>',news)
   assert.equal(basic.title,'城市联赛')
@@ -61,8 +61,8 @@ test('受限平台可改用粘贴原文解析标题、发布单位和发布时�
   assert.equal(story.media,'市体育局')
   assert.equal(story.publishedAt,'2026-04-09 09:05')
   assert.match(story.text,/活动正文/)
-  const raw=parsePasted('迎新春团拜会\n原创 张某 魅力永联 2026年2月18日 20:32 江苏\n合唱团演出',wechat)
-  assert.equal(raw.media,'魅力永联')
+  const raw=parsePasted('迎新春团拜会\n原创 张某 示例社区 2026年2月18日 20:32 江苏\n合唱团演出',wechat)
+  assert.equal(raw.media,'示例社区')
   assert.equal(raw.date,'2026-02-18')
   assert.equal(parsePasted('活动纪实\n发布时间：2026年2月30日',news).date,'')
 })

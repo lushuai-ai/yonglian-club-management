@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const {openStore,dateCN}=require('../store')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
+const {enrollLeader}=require('./fixtures/people-demo.cjs')
 const image=require('./fixtures/coach-photo.cjs')
 
 const member='M001',lead='M002',coach='M003',admin='M004'
@@ -96,6 +97,7 @@ test('候补、非本会、冒名及非法定位均不能写入，体验签到�
 
 test('负责人签到本队活动，按人按场去重，不占名额，结算无需教练凭证',t=>{
   const {s,act,sign,view}=fixture(t)
+  enrollLeader(s)
   const {id}=act(lead,'submit',{...form,capacity:1})
   const mark=(extra={})=>act(lead,'attendance.sign',{kind:'activity',id,...extra})
   assert.throws(()=>mark(),/未发布/)
@@ -129,6 +131,7 @@ test('负责人签到本队活动，按人按场去重，不占名额，结算�
 
 test('负责人训练签到纳入出勤，与报名人数、教练课时分开，可独立提交教练打卡照片',t=>{
   const {s,act,view}=fixture(t)
+  enrollLeader(s)
   const mark=(id=1,extra={})=>act(lead,'attendance.sign',{kind:'training',id,...extra})
   assert.throws(()=>mark(),/通知/)
   act(lead,'notify')

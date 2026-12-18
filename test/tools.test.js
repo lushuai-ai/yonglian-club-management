@@ -13,8 +13,12 @@ function setup(t){
 test('Excel 试导入二次校验、别名合并、跨会去重、正式来源隔离与重置',t=>{
   const {s,run}=setup(t)
   const before=snapshot(s)
-  const rows=['合唱俱乐部','永联卓悦合唱团','游泳俱乐部','待核实'].map((club,i)=>({row:i+2,values:['X1','测试会员',club,'2026-01-04','']}))
-  assert.equal(run('importMembers',{rows}).count,2)
+  s.seed.club.find(c=>c.id==='C21').aliases.push('示例合唱团')
+  const rows=['合唱俱乐部','示例合唱团','游泳俱乐部','待核实'].map((club,i)=>({row:i+2,values:['X1','测试会员',club,'2026-01-04','']}))
+  const preview=run('importMembers',{rows})
+  assert.equal(preview.count,2)
+  assert.match(preview.results[1].error,/重复会籍/)
+  assert.match(preview.results[3].error,/未核实的俱乐部/)
   assert.deepEqual(snapshot(s).stats,before.stats)
   assert.throws(()=>run('importMembers',{rows,commit:true},'M001'),{status:403})
   assert.equal(run('importMembers',{rows,commit:true}).count,2)
@@ -37,7 +41,7 @@ test('同一合同跨项目共享额度，空价待询，新活动可按原单�
   assert.equal(p.at(-1).limit,item.quota)
   assert.equal(p.at(-2).tag,'待询价')
   assert.throws(()=>run('contract',item))
-  const form={date:'2026-12-22',name:'游泳培训',clubId:'C01',reference:'ACT001',lines:[{category:'活动费',amount:50000}]}
+  const form={date:'2026-12-22',name:'游泳培训',clubId:'C01',reference:'ACT003',lines:[{category:'活动费',amount:50000}]}
   assert.throws(()=>run('submit',form,'M002'),{status:403})
   s.seed.role_assignment.find(r=>r.person_id==='M002').club_id=form.clubId
   assert.throws(()=>run('submit',form,'M002'),{status:403})

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {mkdtempSync,rmSync}=require('node:fs')
 const {tmpdir}=require('node:os')
 const {join}=require('node:path')
-const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
 
@@ -12,7 +12,7 @@ test.beforeEach(t=>{
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T18:30:00+08:00'))
 })
 function fixture(t){
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
   return s
 }
@@ -37,7 +37,7 @@ test('本年归档活动缺少实付金额时待结算，保留归档状态，�
 test('跨俱乐部归档活动只结算一次，重启后原行保留实付分值，会员看不到结算信息，重置后恢复',t=>{
   const dir=mkdtempSync(join(tmpdir(),'yl-archive-settlement-'))
   const path=join(dir,'archive.sqlite')
-  let s=openStore(path)
+  let s=openLedgerStore(path)
   t.after(()=>{if(s.db.isOpen)s.db.close();rmSync(dir,{recursive:true,force:true})})
   const before=snapshot(s,'M004')
   const original=archive(before,payment.id)
@@ -46,7 +46,7 @@ test('跨俱乐部归档活动只结算一次，重启后原行保留实付分�
   perform(s,payment)
   assert.equal(archive(snapshot(s,'M004'),payment.id).actual,payment.actual)
   s.db.close()
-  s=openStore(path)
+  s=openLedgerStore(path)
   assert.throws(()=>perform(s,{...payment,actual:1}),{status:409})
   const admin=snapshot(s,'M004')
   for(const view of [admin,snapshot(s,'M002')]){

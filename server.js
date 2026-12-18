@@ -7,7 +7,8 @@ const {snapshot}=require('./state')
 const {seedTrialTraining}=require('./training')
 const {seedReviewExamples}=require('./review-examples')
 const root=path.join(__dirname,'public')
-const dbDefault=path.join(__dirname,'.demo','clubs.sqlite')
+// 与开发版已有的本地数据库隔离，升级后也不会自动读取旧台账。
+const dbDefault=path.join(__dirname,'.demo','public-2026.sqlite')
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'}
 function resetDemo(store,reviewExamples=true){
   store.transaction(()=>{
@@ -33,10 +34,13 @@ function createApp({dbPath=dbDefault,reviewExamples=dbPath===dbDefault}={}) {
       const url=new URL(req.url,'http://'+host)
       if(req.method==='GET'){
         if(url.pathname==='/member-template.xlsx') {
-          const file=path.join(__dirname,'..','准备材料','会员导入模板.xlsx')
-          if(!fs.existsSync(file))return send(404,{error:'缺少本地会员导入模板'})
+          // 共用预算导出的工作簿生成器。首表只含表头，无人员数据或外部链接。
+          const {ledgerWorkbook}=require('./public/ledger-xlsx.js')
+          const template=ledgerWorkbook([
+            ['人员编号','姓名','俱乐部名称','入会日期（年-月-日）','退会日期（选填）']
+          ],{sheetName:'会员导入'})
           res.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent('会员导入模板.xlsx'),'Cache-Control':'no-store'})
-          return res.end(fs.readFileSync(file))
+          return res.end(template)
         }
         if(url.pathname==='/api/revision')return send(200,{revision:store.revision()})
         if(url.pathname==='/api/state'){

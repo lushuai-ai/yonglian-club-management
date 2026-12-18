@@ -9,7 +9,7 @@
  },
  {
   "id": "C02",
-  "name": "占位俱乐部2",
+  "name": "拔河俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -25,7 +25,7 @@
  },
  {
   "id": "C04",
-  "name": "占位俱乐部4",
+  "name": "足球俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -57,7 +57,7 @@
  },
  {
   "id": "C08",
-  "name": "占位俱乐部8",
+  "name": "门球俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -65,7 +65,7 @@
  },
  {
   "id": "C09",
-  "name": "占位俱乐部9",
+  "name": "排球俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -73,7 +73,7 @@
  },
  {
   "id": "C10",
-  "name": "占位俱乐部10",
+  "name": "骑行俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -89,7 +89,7 @@
  },
  {
   "id": "C12",
-  "name": "占位俱乐部12",
+  "name": "台球俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -97,7 +97,7 @@
  },
  {
   "id": "C13",
-  "name": "占位俱乐部13",
+  "name": "健身俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -105,7 +105,7 @@
  },
  {
   "id": "C14",
-  "name": "占位俱乐部14",
+  "name": "瑜伽俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -113,7 +113,7 @@
  },
  {
   "id": "C15",
-  "name": "占位俱乐部15",
+  "name": "太极拳俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -121,7 +121,7 @@
  },
  {
   "id": "C16",
-  "name": "占位俱乐部16",
+  "name": "健步走俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -129,7 +129,7 @@
  },
  {
   "id": "C17",
-  "name": "占位俱乐部17",
+  "name": "民乐俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -137,7 +137,7 @@
  },
  {
   "id": "C18",
-  "name": "占位俱乐部18",
+  "name": "管弦乐俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -153,7 +153,7 @@
  },
  {
   "id": "C20",
-  "name": "占位俱乐部20",
+  "name": "腰鼓俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -169,7 +169,7 @@
  },
  {
   "id": "C22",
-  "name": "占位俱乐部22",
+  "name": "朗诵俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -185,7 +185,7 @@
  },
  {
   "id": "C24",
-  "name": "占位俱乐部24",
+  "name": "摄影俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -193,7 +193,7 @@
  },
  {
   "id": "C25",
-  "name": "占位俱乐部25",
+  "name": "诗社俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -201,7 +201,7 @@
  },
  {
   "id": "C26",
-  "name": "占位俱乐部26",
+  "name": "围棋俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -209,7 +209,7 @@
  },
  {
   "id": "C27",
-  "name": "占位俱乐部27",
+  "name": "象棋俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -217,7 +217,7 @@
  },
  {
   "id": "C28",
-  "name": "占位俱乐部28",
+  "name": "益智桌游俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -225,7 +225,7 @@
  },
  {
   "id": "C29",
-  "name": "占位俱乐部29",
+  "name": "花艺俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",
@@ -233,7 +233,7 @@
  },
  {
   "id": "C30",
-  "name": "占位俱乐部30",
+  "name": "手工俱乐部",
   "aliases": [],
   "active": true,
   "training_location": "不定",

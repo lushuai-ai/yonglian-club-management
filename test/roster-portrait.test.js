@@ -9,6 +9,9 @@ function fixture(t){
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T12:00:00+08:00'))
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  // 仅在测试中分配虚构的组织关系，覆盖单一组织、文体双栖和其他组织。
+  s.seed.organization=[{id:'S',name:'体协'},{id:'A',name:'文联'},{id:'X',name:'其他组织'}]
+  for(const c of s.seed.club)c.org_id=['C19','C21','C23'].includes(c.id)?'A':c.id==='C30'?'X':'S'
   seedReviewExamples(s)
   const data=snapshot(s,'M004')
   return {clubs:data.clubs,stats:data.stats,ctx:{data,esc:helpers.esc}}
@@ -81,10 +84,10 @@ test('全会与单会以实名会籍去重，保留组织及跨会结构，单�
   const group=club=>portraitRows(people,data.memberProfiles,club)
   const all=group(''),choir=group('C21'),tennis=group('C07')
   const tally=(rows,key)=>Object.fromEntries(Object.entries(Object.groupBy(rows,p=>p[key])).map(([k,v])=>[k,v.length]))
-  assert.deepEqual(tally(all,'interest'),{仅体协:84,仅文联:77,文体双栖:24,其他:15})
+  assert.deepEqual(tally(all,'interest'),{仅体协:168,仅文联:23,文体双栖:1,其他:8})
   assert.deepEqual(tally(all,'clubCount'),{1:159,2:34,3:6,5:1})
-  assert.deepEqual(tally(choir,'crossClub'),{true:4,false:9})
-  assert.deepEqual(tally(tennis,'crossClub'),{true:3,false:6})
+  assert.deepEqual(tally(choir,'crossClub'),{true:1,false:12})
+  assert.deepEqual(tally(tennis,'crossClub'),{true:1,false:7})
   const member=rows=>rows.find(p=>p.id==='M001')
   assert.equal(member(choir).interest,'文体双栖')
   assert.equal(member(choir).clubCount,5)
@@ -211,7 +214,7 @@ test('群体图表筛选联动会员明细，查看单人后保留筛选，重�
   assert.equal(members().length,41)
   click({portraitClear:''})
   click({portraitRecorded:'recorded'})
-  assert.equal(members().length,31)
+  assert.equal(members().length,90)
   click({portraitRecorded:'all'})
   assert.equal(members().length,200)
   const ledger=await screen({...vm,official:true})

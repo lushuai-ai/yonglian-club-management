@@ -1,13 +1,13 @@
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
 
 test('管理员审核与结算各自计数，已办结的活动保留审批记录并更新所属俱乐部预算',async t=>{
   const {renderAdmin}=await import('../public/admin.js')
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T18:30:00+08:00'))
   const handlers={}

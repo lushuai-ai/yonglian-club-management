@@ -3,6 +3,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {openStore}=require('../store')
 const {perform}=require('../actions')
+const {enrollLeader}=require('./fixtures/people-demo.cjs')
 const {snapshot}=require('../state')
 const {roster}=require('../directory')
 const {evidence}=require('../member-evidence')
@@ -13,6 +14,9 @@ function fixture(t){
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T12:00:00+08:00'))
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  enrollLeader(s)
+  // 匿名档案来自证书库，授课汇总不得计为本人上课。
+  s.seed.certificate.find(c=>c.person_id==='A001').club_ids=['C02']
   const act=(role,action,fields)=>perform(s,{role,action,...fields})
   function read(){
     const {people,memberships}=roster(s)
@@ -33,10 +37,10 @@ test('证书与教练只认明确的人员绑定，匿名档案和对外授课�
   const person=read().get(member)
   assert.equal(person.roleLinks.length,0)
   assert.deepEqual(person.certificates,[{id:'member-1',name:'合唱指挥证',issuer:'文体协会',issued:'2024-05-02',clubIds:['C21']}])
-  const bind=memberId=>act(admin,'training.profile',{id:'P001',kind:'外聘',memberId,rate:10000,courses:['拔河']})
+  const bind=memberId=>act(admin,'training.profile',{id:'A001',kind:'外聘',memberId,rate:10000,courses:['拔河']})
   bind(member)
   const linked=read().get(member)
-  assert.deepEqual(linked.roleLinks,[{name:'外聘教练',clubIds:['C02']}])
+  assert.deepEqual(linked.roleLinks,[{name:'外聘教练',clubIds:['C02','C21']}])
   assert.ok(linked.certificates.some(c=>c.clubIds.includes('C02')))
   assert.deepEqual(linked.teaching,[])
   bind('')
@@ -49,7 +53,7 @@ test('仅实名会员候选标记可用于未任教的候选人，正式教练�
   const rows=read()
   assert.deepEqual(rows.get(member).roleLinks,[{name:'教练候选',clubIds:[]}])
   assert.deepEqual(rows.get('M003').roleLinks.map(r=>r.name),['内部教练'])
-  assert.equal(rows.has('P001'),false)
+  assert.equal(rows.has('A001'),false)
 })
 
 test('本年已结课按教练签到关联授课场次和课时，未结课或仅有会员签到不计',t=>{
@@ -91,7 +95,7 @@ test('管理员画像与年度评优共享实名资质、社区、积分和提�
   const {s,act}=fixture(t)
   const profile=()=>snapshot(s,admin).memberProfiles[member]
   const candidate=board=>board.rows.find(row=>row.id===member)
-  act(admin,'training.profile',{id:'P001',memberId:member,kind:'外聘',rate:10000,courses:['拔河']})
+  act(admin,'training.profile',{id:'A001',memberId:member,kind:'外聘',rate:10000,courses:['拔河']})
   const {id}=act(lead,'leisure.post',{clubId:'C21',text:'欢迎参与'})
   act(member,'leisure.like',{id,liked:true})
   act(member,'leisure.comment',{id,text:'已收到'})
@@ -104,7 +108,7 @@ test('管理员画像与年度评优共享实名资质、社区、积分和提�
   const p=profile()
   assert.deepEqual(p,row.profile)
   assert.deepEqual(p.roles,['外聘教练'])
-  assert.equal(p.certificateCount,s.seed.certificate.filter(c=>c.person_id==='P001').length)
+  assert.equal(p.certificateCount,s.seed.certificate.filter(c=>c.person_id==='A001').length)
   assert.ok(p.tags.includes('持证教练'))
   assert.deepEqual([p.postCount,p.interactionCount,p.lastActiveAt],[1,2,'2026-12-17'])
   assert.deepEqual([p.dailyCount,p.trainingVisits,p.points,p.meritStatus],[1,1,3,'已提名'])

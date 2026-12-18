@@ -4,6 +4,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {openStore}=require('../store')
 const {perform}=require('../actions')
+const {jointActivity}=require('./fixtures/people-demo.cjs')
 const {snapshot}=require('../state')
 const image=require('./fixtures/coach-photo.cjs')
 
@@ -56,12 +57,13 @@ test('荣誉需关联本俱乐部活动，归档参与名单和证书在保存�
 })
 
 test('联合活动可关联共办俱乐部的参与会员，未上传证书时只展示荣誉',t=>{
-  const {add,member,view}=scenario(t)
-  const record=add({...award,id:'ACT003',date:'2026-02-17',participant_ids:['M007'],image:undefined})
+  const {s,add,member,view}=scenario(t)
+  jointActivity(s)
+  const record=add({...award,id:'ACT003',date:'2026-02-17',participant_ids:['M006'],image:undefined})
   assert.equal(record.hasImage,false)
-  assert.ok(member('M007').honors.some(h=>h.id===record.id))
+  assert.ok(member('M006').honors.some(h=>h.id===record.id))
   assert.ok(!member('M001').honors.some(h=>h.id===record.id))
-  assert.throws(()=>view(record.id,'M007'),{status:404})
+  assert.throws(()=>view(record.id,'M006'),{status:404})
 })
 
 test('已结束活动按有效到场记录展示集体荣誉，支持跨俱乐部体验和负责人更正名单',t=>{
@@ -69,9 +71,9 @@ test('已结束活动按有效到场记录展示集体荣誉，支持跨俱乐�
   const date='2026-12-20'
   const {id}=act('M002','submit',{date,name:'合唱比赛',capacity:3,allowTrial:true,lines:[{category:'保险费',amount:4000}]})
   act('M004','review',{id,approve:true})
-  for(const demoMember of ['M001','M005','M006','M020']){
+  for(const demoMember of ['M001','M005','M006','M016']){
     const {status}=act('M001','signup',{id,demoMember,trial:demoMember==='M006'})
-    assert.equal(status,demoMember==='M020'?'候补':'已报名')
+    assert.equal(status,demoMember==='M016'?'候补':'已报名')
   }
   for(const demoMember of ['M001','M006'])act('M001','attendance.sign',{id,demoMember,kind:'activity'})
   act('M002','end',{id})
@@ -86,7 +88,7 @@ test('已结束活动按有效到场记录展示集体荣誉，支持跨俱乐�
   }
   check('M001',true)
   check('M006',true)
-  check('M020',false)
+  check('M016',false)
   check('M005',false)
   act('M002','merit.attendance',{id,person:'M005',selected:true})
   check('M005',true)

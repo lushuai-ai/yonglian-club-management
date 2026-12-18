@@ -1,7 +1,7 @@
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
 const {ledgerRows,ledgerModel,ledgerStatus,ledgerPanel,sheetRows}=require('../public/admin-ledger.js')
@@ -9,7 +9,7 @@ const {reviewedEvents,yearOf}=require('../public/leader-schedule.js')
 const {OUTREACH}=require('../public/activity-types.js')
 
 function fixture(t){
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
   let now=Date.parse('2026-12-17T19:59:59+08:00')
   t.mock.method(Date,'now',()=>now)
@@ -30,14 +30,14 @@ test('台账按活动列出已核对的奖项和获奖队伍，搜索及导出�
   const {s,screen}=fixture(t)
   for(const official of [true,false]){
     const vm=screen(official)
-    const rows=ledgerRows(vm,{query:'永联村代表队'})
+    const rows=ledgerRows(vm,{query:'红队代表队'})
     assert.deepEqual(ids(rows),['ACT005'])
     assert.deepEqual(ids(rows[0].honors),['HON007','HON008','HON009','HON010'])
-    assert.deepEqual(ids(ledgerRows(vm,{query:'混合580kg级亚军'})),['ACT005'])
-    assert.equal(ledgerRows(vm,{query:'长三角拔河精英赛'}).length,0)
-    const html=cards(vm,{query:'曼巴特'})
-    assert.match(html,/活动荣誉 4 项[\s\S]*永卓控股代表队[\s\S]*男子640kg级冠军、混合580kg级冠军/)
-    assert.match(html,/永联村代表队[\s\S]*男子640kg级亚军、混合580kg级亚军/)
+    assert.deepEqual(ids(ledgerRows(vm,{query:'混合公开组亚军'})),['ACT005'])
+    assert.equal(ledgerRows(vm,{query:'示例夏季精英赛'}).length,0)
+    const html=cards(vm,{query:'示例星河'})
+    assert.match(html,/活动荣誉 4 项[\s\S]*蓝队代表队[\s\S]*男子公开组冠军、混合公开组冠军/)
+    assert.match(html,/红队代表队[\s\S]*男子公开组亚军、混合公开组亚军/)
     const [header,...sheet]=sheetRows(vm.clubs,rows)
     assert.equal(sheet.length,1)
     for(const h of rows[0].honors)assert.ok(sheet[0][header.indexOf('获奖情况')].includes(h.name))
@@ -49,7 +49,23 @@ test('台账按活动列出已核对的奖项和获奖队伍，搜索及导出�
   const source=s.seed.honor.find(h=>h.id==='HON007')
   assert.equal(source.activity_id,null)
   source.activity_id='ACT-OTHER'
-  assert.equal(ledgerRows(screen(),{query:'曼巴特'})[0].honors.length,3)
+  assert.equal(ledgerRows(screen(),{query:'示例星河'})[0].honors.length,3)
+})
+
+test('荣誉补关联须经核验，忽略不同俱乐部、前缀不匹配及有歧义的活动编号',()=>{
+  const {importedHonors,archiveAward}=require('../achievements')
+  const event={id:'E1',club_ids:['C1'],verified_honor_ids:['A','B','C','D'],honor_prefix:'春季赛'}
+  const other={...event,id:'E2',verified_honor_ids:['D']}
+  const honor=['A','B','C','D','E'].map(id=>({id,club_ids:['C1'],name:'春季赛优胜奖'}))
+  honor[1].club_ids=['C2']
+  honor[2].name='秋季赛优胜奖'
+  const linked=importedHonors({activity:[event,other],honor})
+  assert.deepEqual(linked.map(row=>row.activity_id),['E1',undefined,undefined,undefined,undefined])
+  assert.equal(linked[0].shortName,'优胜奖')
+  assert.equal(honor[0].activity_id,undefined)
+  assert.deepEqual(archiveAward(event),{})
+  assert.deepEqual(archiveAward({...event,award_summary:'团体奖',award_source:'示例证书'}),
+    {award:'团体奖',awardSource:'示例证书'})
 })
 
 test('负责人关联联合活动的荣誉按所属俱乐部展示，隔年获奖可追溯且不混入仅台账模式',t=>{
@@ -75,11 +91,11 @@ test('负责人关联联合活动的荣誉按所属俱乐部展示，隔年获�
 test('荣誉级别独立于活动级别，可组合筛选，只有获奖摘要不视为未分级荣誉',t=>{
   const {screen}=fixture(t)
   const vm=screen(true)
-  const filter={club:'C02',level:'张家港市级',honorLevel:'市级'}
+  const filter={club:'C02',level:'省级',honorLevel:'市级'}
   const rows=ledgerRows(vm,filter)
   assert.deepEqual(ids(rows),['ACT005'])
   assert.equal(rows[0].honors.length,4)
-  assert.deepEqual(ledgerRows(vm,{...filter,honorLevel:'张家港市级'}),[])
+  assert.deepEqual(ledgerRows(vm,{...filter,honorLevel:'省级'}),[])
   assert.deepEqual(ledgerRows(vm,{honorLevel:'未分级'}),[])
   const html=cards(vm,filter)
   const selector=html.match(/<select name="honorLevel"[^>]*>([\s\S]*?)<\/select>/)[1]
@@ -90,7 +106,7 @@ test('荣誉级别独立于活动级别，可组合筛选，只有获奖摘要�
   assert.match(html,/class="ya-honor-level">市级/)
   const [header,row]=sheetRows(vm.clubs,rows)
   assert.equal(row[header.indexOf('荣誉级别')],'市级')
-  assert.equal(row[header.indexOf('活动级别')],'张家港市级')
+  assert.equal(row[header.indexOf('活动级别')],'省级')
 })
 
 test('联合活动按获奖俱乐部和荣誉级别筛选，同场多项只导出命中的奖项，保留原始详情',t=>{
@@ -196,7 +212,7 @@ test('历史授课并入活动台账，按原始记录过滤及汇总，多人�
     assert.deepEqual(ids(ledgerRows(vm,{...may,to:'2026-04-01'})),[])
     assert.deepEqual(ids(ledgerRows(vm,{from:'2026-02-01',to:'2026-02-28',activityType:OUTREACH})),['LES005'])
     assert.deepEqual(ids(ledgerRows(vm,{from:'2026-04-05',to:'2026-04-05',club:'C02'})),['ACT005'])
-    const matches=ledgerRows(vm,{club:'C02',activityType:OUTREACH,serviceUnit:'公安局',query:'p021',location:'拔河馆'})
+    const matches=ledgerRows(vm,{club:'C02',activityType:OUTREACH,serviceUnit:'培训中心',query:'p021',location:'拔河馆'})
     assert.deepEqual(ids(matches),['LES003','LES001'])
     const [header,...sheet]=sheetRows(vm.clubs,matches)
     assert.deepEqual(sheet.map(row=>row[0]),ids(matches))
@@ -247,5 +263,5 @@ test('管理员可补录仅交流、无课时的活动，不影响原有授课�
   assert.deepEqual(ledgerRows(vm,{teachingHours:0}),[])
   assert.equal(rows[0].lecturers,'合唱团')
   for(const k of ['available','spent','reserved','sessions','hours'])assert.equal(vm.stats[k],before[k])
-  assert.throws(()=>perform(s,{...data,name:'张家港市公安局',clubIds:['C02'],date:'2026-01-05'}),{status:409})
+  assert.throws(()=>perform(s,{...data,name:'示例培训中心',clubIds:['C02'],date:'2026-01-05'}),{status:409})
 })

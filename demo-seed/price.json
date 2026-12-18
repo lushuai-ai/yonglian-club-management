@@ -1,7 +1,7 @@
 [
  {
   "id": "PRC-DEMO-001",
-  "supplier": "占位供应商",
+  "supplier": "示例活动服务商",
   "project": "保险费",
   "detail": "",
   "unit": "人",
@@ -11,7 +11,7 @@
  },
  {
   "id": "PRC-DEMO-002",
-  "supplier": "占位供应商",
+  "supplier": "示例活动服务商",
   "project": "交通费",
   "detail": "",
   "unit": "趟",

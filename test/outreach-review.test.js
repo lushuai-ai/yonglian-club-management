@@ -1,7 +1,7 @@
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {snapshot}=require('../state')
 const {leaderReview,leaderRecap,reviewedEvents}=require('../public/leader-review.js')
 const {monthRange,yearOf}=require('../public/leader-schedule.js')
@@ -10,8 +10,10 @@ const {openHonor}=require('../public/review-honors.js')
 
 function fixture(t,club){
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T09:00:00+08:00'))
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
+  s.seed.training_month.push({id:'training-demo',club_id:'C02',year:2026,month:1,
+    sessions:3,hours:6,attendances:18,cost:null,数据来源:'台账导入'})
   s.seed.role_assignment.find(r=>r.person_id==='M002').club_id=club
   const context=role=>({role,data:snapshot(s,role),esc:v=>String(v??'').replaceAll('<','&lt;'),money:n=>n/100})
   return {leader:context('M002'),member:context('M001')}
@@ -35,7 +37,7 @@ test('回顾按原月份排序并保留跨期汇总，历史授课按编号去�
   assert.equal(page.match(/跨期汇总/g).length,2)
   assert.doesNotMatch(page,/LES001|46174/)
   const detail=leaderRecap(leader,'LES008')
-  for(const value of ['跨期汇总','2026年4-5月 17:30-19:30','对外授课或交流','永翠园网球场','服务单位','网球夜校',
+  for(const value of ['跨期汇总','2026年4-5月 17:30-19:30','对外授课或交流','示例网球场','服务单位','网球夜校',
     '授课或交流人员','匿名档案 P023','匿名档案 P024','20 课时','第 10 行'])assert.ok(detail.includes(value),value)
   assert.doesNotMatch(detail,/查看活动申请单|参与人数|参演人数|预算|实付/)
 })
@@ -48,7 +50,7 @@ test('历史授课保留同单位不同日期，不改变训练统计，会员�
   const training=html=>html.match(/<section class="mc-sheet lr-training"[\s\S]*?<\/section>/)[0]
   assert.equal(training(page),training(leaderReview({...leader,data:{...leader.data,outreach:[]}})))
   assert.doesNotMatch(yearReview(member,{})+recapList(member,outreach)+recap(member,'LES001',outreach),
-    /LES001|张家港市公安局|匿名档案 P002/)
+    /LES001|示例培训中心|匿名档案 P002/)
 })
 
 test('正常申请的对外活动可填荣誉，历史授课单不能关联，授课字段仅负责人回顾可见',t=>{

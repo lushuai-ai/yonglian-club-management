@@ -1,18 +1,21 @@
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {perform}=require('../actions')
 const {snapshot}=require('../state')
 const reader=require('../publicity-reader')
 
-const article={url:'https://example.org/news/1',title:'合唱迎春',media:'永联发布',platform:'网站',
+const article={url:'https://example.org/news/1',title:'合唱迎春',media:'示例社区发布',platform:'网站',
   date:'2026-02-18',time:'09:30',id:'ACT003'}
 
 function fixture(t){
   t.mock.method(Date,'now',()=>Date.parse('2026-12-17T12:00:00+08:00'))
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
+  // Existing unlinked rows allow offline fallback and duplicate detection without remote requests.
+  Object.assign(s.seed.publicity[0],{id:'PUB001',url:'https://mp.weixin.qq.com/s/demo-001',source_row:2})
+  Object.assign(s.seed.publicity[1],{id:'PUB002',url:'https://example.org:8443/demo-002',source_row:3})
   const invoke=(action,payload={},role='M004')=>perform(s,{role,action,...payload})
   const preview=payload=>invoke('publicity.preview',{url:article.url,...payload})
   const save=payload=>invoke('publicity.import',{...article,...payload}).record
@@ -24,8 +27,8 @@ test('仅管理员可解析和导入，预览不写库，不回传全文，只�
   let read=0
   t.mock.method(reader,'readArticle',async url=>{
     read++
-    return reader.parseArticle('<meta property="og:title" content="合唱迎春"><meta name="source" content="永联发布">'+
-      '<time datetime="2026-02-18T01:30:00Z"></time><article>“春秋问花村，诗经润江南”2026年永联村新春团拜会成功举行。正文末尾标识</article>',url)
+    return reader.parseArticle('<meta property="og:title" content="合唱迎春"><meta name="source" content="示例社区发布">'+
+      '<time datetime="2026-02-18T01:30:00Z"></time><article>示例社区新春团拜会成功举行。正文末尾标识</article>',url)
   })
   const pending=invoke('submit',{name:'合唱迎春',date:'2026-12-28',level:'省级',lines:[{category:'报名费',amount:900}]},'M002')
   const revision=s.revision()
@@ -75,7 +78,7 @@ test('公众号验证页回退到原宣传台账和粘贴正文，保留编号�
   assert.ok(fallback.warning)
   assert.equal(fallback.sourceId,original.id)
   assert.equal(fallback.article.title,original.title)
-  const parsed=await preview({url,text:'春日欢歌\n发布单位：魅力永联\n发布时间：2026-02-17 21:15\n“春秋问花村，诗经润江南”2026年永联村新春团拜会顺利举办。'})
+  const parsed=await preview({url,text:'春日欢歌\n发布单位：示例社区报\n发布时间：2026-02-17 21:15\n示例社区新春团拜会顺利举办。'})
   assert.equal(reads,1)
   assert.equal(parsed.recommended,'ACT003')
   assert.equal(parsed.article.publishedAt,'2026-02-17 21:15')
@@ -121,7 +124,7 @@ test('跨年报道按发布日期统计，旧活动可回看，补录台账可�
     assert.throws(()=>save(input),{status:400})
   }
   const {id}=invoke('ledger.add',{clubIds:['C21'],date:'2025-05-15',name:'星空音乐会',level:'省级'})
-  const candidate=await preview({text:'星空音乐会\n发布时间：2025-05-16\n发布单位：永联发布\n合唱团表演',official:true})
+  const candidate=await preview({text:'星空音乐会\n发布时间：2025-05-16\n发布单位：示例社区发布\n合唱团表演',official:true})
   assert.equal(candidate.recommended,id)
   const record=save({id,date:'2025-05-16',time:''})
   assert.equal(record.publishedAt,undefined)

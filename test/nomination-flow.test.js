@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const {openStore}=require('../store')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
+const {enrollLeader,jointActivity}=require('./fixtures/people-demo.cjs')
 
 const lead='M002',admin='M004',member='M001',clubId='C21'
 const findMember=board=>board.rows.find(r=>r.id===member)
@@ -129,6 +130,8 @@ test('画像和评优共用参与明细，报名、签到、个人奖与参与�
 
 test('历史联合活动仅关联明确的参与人员，多项荣誉合计一场，保持原有积分',t=>{
   const {s,act,roster}=fixture(t)
+  enrollLeader(s)
+  jointActivity(s)
   for(const name of ['优秀组织奖','团体一等奖']){
     act(lead,'achievement',{kind:'honor',id:'ACT003',name,date:'2026-02-17',issuer:'文体协会',participant_ids:[member]})
   }

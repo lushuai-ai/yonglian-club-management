@@ -9,6 +9,18 @@ async function fixture(t){
   const {trainingRecords,totals}=await import('../public/training-totals.js')
   const s=openStore(':memory:')
   t.after(()=>s.db.close())
+  // 虚构月报刻意保留三月两队、四月单队的组合，便于检测筛选条件是否丢失。
+  s.seed.club.find(c=>c.id==='C02').name='示例拔河俱乐部'
+  s.seed.training_month=[
+    ['C02',1,4,6,40],
+    ['C02',3,3,6,36],
+    ['C21',1,2,4,24],
+    ['C21',3,1,2,15],
+    ['C21',4,5,10,65]
+  ].map(([club_id,month,sessions,hours,attendances],i)=>({
+    id:club_id+'-'+month,club_id,year:2026,month,sessions,hours,attendances,
+    cost:null,source_row:i+2,数据来源:'台账导入'
+  }))
   const state=()=>snapshot(s,'M004')
   const metrics=rows=>{
     const {sessions,hours,attendances}=totals(rows)
@@ -26,7 +38,7 @@ test('管理员全年训练统计与看板一致，每个已录入俱乐部可�
     assert.ok(rows.every(r=>r.club_id===c.id))
     assert.deepEqual(metrics(rows),[c.sessions,c.hours,c.attendances],c.name)
   }
-  assert.deepEqual(metrics(trainingRecords(hub,{club:'C02'})),[34,68,545])
+  assert.deepEqual(metrics(trainingRecords(hub,{club:'C02'})),[7,12,76])
 })
 
 test('点 4 月只显示 4 月，切换俱乐部或月份时两项条件同时生效',async t=>{
@@ -34,13 +46,13 @@ test('点 4 月只显示 4 月，切换俱乐部或月份时两项条件同时�
   const {trainingHub:hub}=state()
   const april=trainingRecords(hub,{month:'4'})
   assert.deepEqual(april.map(r=>[r.club_id,r.month]),[['C21',4]])
-  assert.deepEqual(metrics(april),[10,20,291])
+  assert.deepEqual(metrics(april),[5,10,65])
   assert.deepEqual(trainingRecords(hub,{month:4,club:'C21'}),april)
   assert.deepEqual(trainingRecords(hub,{month:'4',club:'C02'}),[])
   assert.deepEqual(trainingRecords(hub,{month:7}),[])
-  assert.deepEqual(metrics(trainingRecords(hub,{month:3,club:'C02'})),[17,34,279])
-  assert.deepEqual(metrics(trainingRecords(hub,{month:'3',club:''})),[19,38,355])
-  assert.deepEqual(metrics(trainingRecords(hub,{month:'',club:'C21'})),[19,38,610])
+  assert.deepEqual(metrics(trainingRecords(hub,{month:3,club:'C02'})),[3,6,36])
+  assert.deepEqual(metrics(trainingRecords(hub,{month:'3',club:''})),[4,8,51])
+  assert.deepEqual(metrics(trainingRecords(hub,{month:'',club:'C21'})),[8,16,104])
 })
 
 function completeSession(s){
@@ -68,7 +80,7 @@ test('含演示仅追加下半年已完成场次，切回仅台账不带入演�
       [expected.sessions,expected.hours,expected.attendances])
   }
   const overlap={...hub,rows:[...hub.rows,{...rows[0],month:4}]}
-  assert.deepEqual(metrics(trainingRecords(overlap,{month:'4'})),[10,20,291])
+  assert.deepEqual(metrics(trainingRecords(overlap,{month:'4'})),[5,10,65])
 })
 
 // Drive the same data attributes and handlers as the dashboard and training dialog.
@@ -141,8 +153,8 @@ test('管理员训练入口唯一，看板训练明细和月份数据点直接�
   const teams=all.innerHTML.split('class="ts-clubs"')[1].split('</section>')[0]
   for(const c of data.clubs)assert.ok(teams.includes('data-club="'+c.id+'"'),c.name)
   const april=dashboardLink('4')
-  assert.deepEqual(april.summary,['10','20','291','未填','未填'])
-  assert.match(april.detail,/第\s*23\s*行/)
+  assert.deepEqual(april.summary,['5','10','65','未填','未填'])
+  assert.match(april.detail,/第\s*6\s*行/)
   assert.doesNotMatch(april.detail,/拔河俱乐部|周四合唱排练/)
 })
 
@@ -151,23 +163,23 @@ test('筛选月份和俱乐部相互保留，左侧可切换俱乐部并一键�
   const data=state()
   const {open}=await screen(t,data)
   const panel=open({statsClub:'C02'})
-  assert.deepEqual(panel.summary.slice(0,3),['34','68','545'])
+  assert.deepEqual(panel.summary.slice(0,3),['7','12','76'])
   panel.change('month','3')
-  assert.deepEqual(panel.summary.slice(0,3),['17','34','279'])
+  assert.deepEqual(panel.summary.slice(0,3),['3','6','36'])
   assert.match(panel.innerHTML,/data-tr="statsClub"[^>]*data-club="C21"/)
   await panel.click('statsClub',{club:'C21'})
-  assert.deepEqual(panel.summary.slice(0,3),['2','4','76'])
+  assert.deepEqual(panel.summary.slice(0,3),['1','2','15'])
   panel.change('club','')
-  assert.deepEqual(panel.summary.slice(0,3),['19','38','355'])
+  assert.deepEqual(panel.summary.slice(0,3),['4','8','51'])
   panel.change('club','C02')
   panel.change('month','4')
-  assert.doesNotMatch(panel.detail,/第\s*23\s*行|291/)
+  assert.doesNotMatch(panel.detail,/第\s*6\s*行|65/)
   assert.match(panel.innerHTML,/data-tr="resetStats"/)
   await panel.click('resetStats')
   assert.deepEqual(panel.summary.slice(0,3),[data.stats.sessions,data.stats.hours,data.stats.attendances].map(String))
   assert.match(panel.detail,/data-tr="statsMonth"[^>]+data-month="4"/)
   await panel.click('statsMonth',{month:'4'})
-  assert.deepEqual(panel.summary.slice(0,3),['10','20','291'])
+  assert.deepEqual(panel.summary.slice(0,3),['5','10','65'])
 })
 
 test('统计旧链接保留俱乐部与月份筛选，重置保留角色和面板参数',async t=>{
@@ -177,7 +189,7 @@ test('统计旧链接保留俱乐部与月份筛选，重置保留角色和面�
   globalThis.history={replaceState(_state,_title,url){globalThis.location.href=String(url)}}
   t.after(()=>{delete globalThis.history})
   const panel=open({statsUrl,statsClub:statsUrl.searchParams.get('club'),statsMonth:statsUrl.searchParams.get('month')})
-  assert.deepEqual(panel.summary,['10','20','291','未填','未填'])
+  assert.deepEqual(panel.summary,['5','10','65','未填','未填'])
   panel.change('month','3')
   assert.equal(location.href,'http://localhost/?role=M004&panel=training&month=3&club=C21')
   await panel.click('resetStats')

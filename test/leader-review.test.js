@@ -2,6 +2,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {openStore}=require('../store')
+const {openLedgerStore}=require('./fixtures/ledger-demo.cjs')
 const {snapshot}=require('../state')
 const {perform}=require('../actions')
 const screen=import('../public/leader-review.js')
@@ -130,7 +131,7 @@ test('跨日活动、全天活动和训练在北京时间开始、结束时切�
 
 test('负责人回顾按明确的俱乐部归属汇集跨年荣誉和联合活动，年度台账与会员范围不变',async t=>{
   t.mock.method(Date,'now',()=>beijing('17T09:00'))
-  const s=openStore(':memory:')
+  const s=openLedgerStore()
   t.after(()=>s.db.close())
   const {leaderReview,leaderRecap}=await screen
   const source=s.seed.honor.find(h=>h.id==='HON012')

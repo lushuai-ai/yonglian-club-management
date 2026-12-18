@@ -78,7 +78,7 @@ test('切换演示会员后按本人填报，图片按需读取，改删同步�
 
 test('管理员可以代登、更正和删除，持证会员只读，其他俱乐部负责人无权查看图片',t=>{
   const {list,save,view,remove}=scenario(t)
-  const fields={personId:'M005',clubId:'C06',name:'羽毛球裁判证'}
+  const fields={personId:'M017',clubId:'C06',name:'羽毛球裁判证'}
   const {id}=save(admin,{...fields,image})
   const [mine]=list(member,fields.personId)
   assert.equal(mine.id,id)
@@ -255,24 +255,24 @@ test('仅管理员可维护教练，取消不刷新，台账模式不能编辑�
   const ledger={...ctx,official:true}
   assert.throws(()=>openCoachProfile(ledger),/含演示数据/)
   assert.throws(()=>openCoachProfile(ledger,'M003'),/未找到/)
-  openCoachProfile(ledger,'P001')
-  assert.match(dialog().innerHTML,/匿名档案 P001/)
+  openCoachProfile(ledger,'A001')
+  assert.match(dialog().innerHTML,/匿名档案 A001/)
   assert.doesNotMatch(dialog().innerHTML,/编辑|保存|data-form="profile"/)
 })
 
 test('旧照片可从证书库查看，未绑定档案不能按编号后缀认领，管理员补录不覆盖台账',t=>{
   const {s,list,save,view}=scenario(t)
-  const legacy=perform(s,{role:admin,action:'training.certificate',id:'P001',name:'原档案照片',image})
+  const legacy=perform(s,{role:admin,action:'training.certificate',id:'A001',name:'原档案照片',image})
   const old=list(admin).find(r=>r.id==='legacy-'+legacy.id)
-  assert.equal(old.profileId,'P001')
+  assert.equal(old.profileId,'A001')
   assert.equal(old.personId,null)
   assert.equal(view(admin,old.id).image,image)
   assert.throws(()=>view(member,old.id),{status:403})
-  const {id}=save(admin,{profileId:'P001',name:'补充登记',image})
+  const {id}=save(admin,{profileId:'A001',name:'补充登记',image})
   assert.equal(list(leader).find(r=>r.id===id).personId,null)
   assert.deepEqual(list(member),[])
   assert.equal(list(admin).length,38)
-  save(admin,{id,profileId:'P001',name:'更正名称',image:null})
+  save(admin,{id,profileId:'A001',name:'更正名称',image:null})
   assert.throws(()=>view(admin,id),{status:404})
   assert.equal(view(admin,old.id).image,image)
 })
@@ -280,13 +280,13 @@ test('旧照片可从证书库查看，未绑定档案不能按编号后缀认�
 test('绑定和解绑只改变演示中的档案归属，仅台账始终显示匿名档案',async t=>{
   const {s,list}=scenario(t)
   const {rosterCertificates}=await import('../public/roster.js')
-  const assign=memberId=>perform(s,{role:admin,action:'training.profile',id:'P001',
+  const assign=memberId=>perform(s,{role:admin,action:'training.profile',id:'A001',
     memberId,kind:'外聘',rate:10000,courses:['拔河']})
   const ledger=()=>rosterCertificates(list(admin),{official:true})
   const original=ledger()
   assign('M001')
-  assert.equal(list(member).length,original.filter(r=>r.profileId==='P001').length)
-  assert.ok(list(member).every(r=>r.personId==='M001'&&r.profileId==='P001'))
+  assert.equal(list(member).length,original.filter(r=>r.profileId==='A001').length)
+  assert.ok(list(member).every(r=>r.personId==='M001'&&r.profileId==='A001'))
   assert.deepEqual(ledger(),original)
   assign('')
   assert.deepEqual(list(member),[])

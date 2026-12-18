@@ -50,10 +50,10 @@ test('模拟接口只返回文案，不会覆盖模拟报价、账目或来源�
   process.env.YL_MODEL_NAME='test-double'
   const replies=[{...generated,total:1},{intro:'本期汇总文体中心运行情况。',next:'完善活动记录与费率核验。',spent:777}]
   t.mock.method(global,'fetch',async(_,opts)=>{
-    assert.doesNotMatch(opts.body,/张三|M001|13812345678|test@example.org/)
+    assert.doesNotMatch(opts.body,/张三|M001|00000000000|test@example.org/)
     return Response.json({choices:[{message:{content:JSON.stringify(replies.shift())}}]})
   })
-  const result=await plan(data,{...form,purpose:'展示排练成果，13812345678 test@example.org'})
+  const result=await plan(data,{...form,purpose:'展示排练成果，00000000000 test@example.org'})
   assert.ok(result.text.includes(generated.site))
   assert.equal(result.total,170000)
   const report=await summary(data,false)

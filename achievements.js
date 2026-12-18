@@ -144,26 +144,30 @@ function insert(s,{id,event,kind,date,title,organization,level,url,scope,details
   return {record:toRecord(s,s.one(`SELECT ${fields} FROM achievements WHERE seq=?`,result.lastInsertRowid))}
 }
 
-// Reviewed crosswalk for the original workbook. A club or date alone is not an event link.
-// 荣誉汇总表 9–12 行与活动表第 8 行同届同赛，宣传 PUB020 亦记载两金两银。
+// 仅补齐台账里已核验的对应关系。一个奖项被多场活动认领时保留空白，交由人工核对。
 function importedHonors(seed){
-  const event=seed.activity.find(a=>a.id==='ACT005'&&a.name==='“曼巴特”杯2026张家港市全民拔河比赛'&&a.club_ids.includes('C02'))
-  if(!event)return seed.honor
-  const ids=new Set(['HON007','HON008','HON009','HON010'])
-  const title='“曼巴特”杯2026张家港市全民健身拔河比赛'
+  const verified=new Map()
+  for(const event of seed.activity){
+    if(!event.id||!Array.isArray(event.verified_honor_ids))continue
+    for(const id of new Set(event.verified_honor_ids)){
+      if(id)verified.set(id,verified.has(id)?null:event)
+    }
+  }
+  if(!verified.size)return seed.honor
   return seed.honor.map(h=>{
-    if(h.activity_id||!ids.has(h.id)||!h.club_ids.includes('C02')||!h.name.startsWith(title))return h
-    return {...h,activity_id:event.id,shortName:h.name.slice(title.length)}
+    const event=verified.get(h.id)
+    if(h.activity_id||!event||!h.club_ids?.some(id=>event.club_ids?.includes(id)))return h
+    const prefix=event.honor_prefix
+    if(prefix&&!h.name?.startsWith(prefix))return h
+    return {...h,activity_id:event.id,...(prefix?{shortName:h.name.slice(prefix.length)}:{})}
   })
 }
 
-// The certificate in the activity sheet (Q4) has no separate honor ledger row.
+// 活动记录中只有获奖摘要时原样展示，不额外生成奖项。
 function archiveAward(a){
-  if(a.award||a.award_summary)return {award:a.award||a.award_summary}
-  if(a.id==='ACT002'&&a.start_date==='2026-02-04'&&a.club_ids.includes('C08')&&a.source_row===4){
-    return {award:'永联村门球队 · A 组第一名',awardSource:'活动台账第 4 行获奖证书 · 张家港市门球协会 · 2026-02-04'}
-  }
-  return {}
+  const award=a.award||a.award_summary
+  if(!award)return {}
+  return {award,...(a.award_source?{awardSource:a.award_source}:{})}
 }
 
 function list(s) {

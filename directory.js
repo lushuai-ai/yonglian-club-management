@@ -205,17 +205,16 @@ function catalogue(s,proposal=false,coaches=require('./training').library(s).coa
   })
   return {prices,suppliers:proposal?suppliers.filter(row=>row.active):suppliers,byName}
 }
-// The supplied tug-of-war budget is a planning reference only. These are not
-// supplier contracts and must never be included in the contract ledger.
+// 虚构的预算参考项，仅供试填，不计入合同台账。
 function referencePrices(){
   const examples=[
-    ['shirt','拔河服','奥其','件',760,'样表指定供应商'],
-    ['shoes','拔河鞋','奥其','双',799,'样表指定供应商'],
-    ['uniform','队服','盈动体育','套',900,'样表中总领队及其他队员的队服'],
-    ['rail','往返高铁','永联旅行社','人',600,'张家港往返连云港，含高铁用餐，按实际费用结算']
+    ['shirt','拔河服','示例装备商','件',180,'演示用参考单价'],
+    ['shoes','拔河鞋','示例装备商','双',260,'演示用参考单价'],
+    ['uniform','队服','示例服装商','套',320,'演示用队服'],
+    ['rail','往返高铁','示例旅行社','人',450,'往返车票，按实际费用结算']
   ]
   return examples.map(([key,project,supplier,unit,price,detail])=>({
-    id:'SAMPLE-REF-'+key,project,supplier,unit,price:price*100,detail,tag:'样表参考',source:'拔河预算样表'
+    id:'SAMPLE-REF-'+key,project,supplier,unit,price:price*100,detail,tag:'样表参考',source:'拔河预算样表（虚构）'
   }))
 }
 function contract(s,r){

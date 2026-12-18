@@ -130,7 +130,7 @@ test('旧体验场占位不等于本人报名，入会不会自动报名，跨�
   assert.ok(!own.signups.some(r=>r.id===demoMember))
   assert.equal(member('signup',{id:own.id,demoMember}).status,'已报名')
   assert.equal(s.signups(own.id).length,14)
-  const full={id:'TRY-BASKETBALL',demoMember:'M030',trial:true}
+  const full={id:'TRY-BASKETBALL',demoMember:'M006',trial:true}
   assert.equal(member('signup',full).status,'候补')
   assert.equal(member('signup',full).status,'候补')
   assert.equal(s.signups(full.id).length,13)
